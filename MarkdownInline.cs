@@ -13,8 +13,8 @@ namespace QuickAI
     {
         private const int MaxNesting = 24;
         private const int MaxTokens = 4096;
-        private static readonly SolidColorBrush CodeBackground = ColorBrush(235, 238, 231);
-        private static readonly SolidColorBrush LinkColor = ColorBrush(46, 101, 77);
+        private static readonly SolidColorBrush CodeBackground = ColorBrush(231,236,245);
+        private static readonly SolidColorBrush LinkColor = ColorBrush(55,77,175);
         private static readonly FontFamily CodeFont = new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI");
 
         internal static void Add(InlineCollection target, string text)

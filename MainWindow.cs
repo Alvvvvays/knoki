@@ -31,7 +31,7 @@ namespace QuickAI
         private readonly Dictionary<string,Button> favoriteButtons = new Dictionary<string,Button>();
         private readonly AnswerStream stream;
         private readonly QuestionArchive archive;
-        private readonly WordDeck words = new WordDeck();
+        private readonly QuickMark brand = new QuickMark();
         private Preferences preferences;
         private FloatingOrb orb;
         private WindowState expandedState = WindowState.Normal;
@@ -59,7 +59,7 @@ namespace QuickAI
             this.preferences = preferences;
             this.stream = stream;
             this.archive = archive;
-            Title = "Quick AI";
+            Title = "Knoki";
             WindowStyle = WindowStyle.None;
             WindowChrome.SetWindowChrome(this, new WindowChrome {
                 CaptionHeight = 0, CornerRadius = new CornerRadius(8), ResizeBorderThickness = new Thickness(5),
@@ -69,12 +69,12 @@ namespace QuickAI
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Rect area = SystemParameters.WorkArea;
             MinWidth = Math.Min(392, area.Width);
-            MinHeight = Math.Min(320, area.Height);
-            Width = Math.Min(520, area.Width);
-            Height = Math.Min(500, area.Height);
+            MinHeight = Math.Min(158, area.Height);
+            Width = Math.Min(528, area.Width);
+            Height = Math.Min(161, area.Height);
             ShowInTaskbar = false;
             Topmost = true;
-            Background = BrushOf("#F8F9F6");
+            Background = BrushOf("#F5F7FB");
             FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI");
             Language = XmlLanguage.GetLanguage("zh-CN");
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
@@ -88,14 +88,21 @@ namespace QuickAI
             var jump = Find<Button>("JumpButton");
             scroll.ScrollChanged += delegate(object sender, ScrollChangedEventArgs e) {
                 if (e.OriginalSource == scroll)
-                    jump.Visibility = scroll.ScrollableHeight - scroll.VerticalOffset > 48 ?
+                {
+                    if (e.VerticalChange < -.5 && e.ExtentHeightChange == 0 && e.ViewportHeightChange == 0) followLatest=false;
+                    // The first layout uses the small draft window. Keep its gutter quiet
+                    // until the actual reading area has opened.
+                    bool opening = !manualHeight && scroll.ViewportHeight < 125 && ActualHeight < 257;
+                    scroll.VerticalScrollBarVisibility = opening ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;
+                    jump.Visibility = !opening && scroll.ScrollableHeight - scroll.VerticalOffset > 48 ?
                         Visibility.Visible : Visibility.Collapsed;
+                }
             };
-            jump.Click += delegate { scroll.ScrollToEnd(); question.Focus(); };
-            Find<Grid>("ReadingArea").SizeChanged += delegate { FitWelcome(); };
-            SizeChanged += delegate { question.MaxHeight = Math.Max(40, Math.Min(112, ActualHeight - 300)); };
+            jump.Click += delegate { followLatest=true; scroll.ScrollToEnd(); question.Focus(); };
+            ConnectPresentation();
             // Route the wheel over selectable answer text to the conversation itself.
             scroll.PreviewMouseWheel += delegate(object sender, MouseWheelEventArgs e) {
+                followLatest=false;
                 int lines = SystemParameters.WheelScrollLines;
                 double step = lines < 0 ? scroll.ViewportHeight : 18 * lines;
                 scroll.ScrollToVerticalOffset(scroll.VerticalOffset - e.Delta / 120.0 * step);
@@ -104,14 +111,12 @@ namespace QuickAI
             Find<Button>("NewButton").Click += delegate { NewChat(); };
             Find<Button>("HideButton").Click += delegate { CollapseToOrb(); };
             Find<Button>("HistoryButton").Click += delegate { ShowHistory(); };
-            Find<Button>("SetupButton").Click += delegate { Settings(); };
             Find<Button>("ModelButton").Click += delegate { Settings(); };
-            Find<Button>("NextWordButton").Click += delegate { NextWord(); question.Focus(); };
             Find<Button>("TranslateButton").Click += delegate {
-                StartDraft("请在中文和英文之间互译，保留原文的格式和专业术语。\n");
+                StartDraft(Translation);
             };
             Find<Button>("SummarizeButton").Click += delegate {
-                StartDraft("请提炼以下内容的要点，保留关键数据和待办事项。\n");
+                StartDraft(Summary);
             };
             Find<Button>("PictureButton").Click += delegate { PickImage(); };
             ConnectImageControls();
@@ -124,7 +129,7 @@ namespace QuickAI
             };
             question.TextChanged += delegate {
                 if (starterPrefix != null && !question.Text.StartsWith(starterPrefix, StringComparison.Ordinal))
-                    starterPrefix = null;
+                    starterPrefix = question.Text.TrimEnd() == starterPrefix.TrimEnd() ? question.Text : null;
                 UpdateComposer();
             };
             TextCompositionManager.AddPreviewTextInputStartHandler(question, delegate { composing = true; });
@@ -134,31 +139,36 @@ namespace QuickAI
             question.PreviewKeyDown += QuestionKeyDown;
             PreviewKeyDown += WindowKeyDown;
             Loaded += delegate { if (IsVisible) question.Focus(); };
-            NextWord();
             UpdatePreferences();
             UpdateComposer();
         }
 
         private T Find<T>(string name) where T : FrameworkElement { return (T)view.FindName(name); }
 
-        private void FitWelcome()
-        {
-            double room = Find<Grid>("ReadingArea").ActualHeight;
-            Find<Grid>("WelcomeArt").Visibility = room >= 235 ? Visibility.Visible : Visibility.Collapsed;
-            Find<TextBlock>("WelcomeTitle").Visibility = room >= 137 ? Visibility.Visible : Visibility.Collapsed;
-            Find<TextBlock>("WelcomeHint").Visibility = room >= 112 ? Visibility.Visible : Visibility.Collapsed;
-            Find<StackPanel>("Starters").Visibility = room >= 108 && !String.IsNullOrEmpty(preferences.ApiKey) &&
-                draftImage == null && !preparingImage ? Visibility.Visible : Visibility.Collapsed;
-        }
+        private const string Translation = "请在中文和英文之间互译，保留原文的格式和专业术语。\n";
+        private const string Summary = "请提炼以下内容的要点，保留关键数据和待办事项。\n";
 
         private void StartDraft(string prefix)
         {
-            // Change just the prefix inserted by a shortcut. Never discard or send the user's text.
+            // Only replace the exact instruction we inserted. Edited text belongs to the user.
+            bool remove = starterPrefix != null && starterPrefix.TrimEnd() == prefix.TrimEnd();
             question.Select(0, starterPrefix == null ? 0 : starterPrefix.Length);
-            question.SelectedText = prefix;
-            starterPrefix = question.Text.Substring(0, question.Text.IndexOf('\n') + 1);
+            question.SelectedText = remove ? "" : prefix;
+            starterPrefix = remove ? null : question.Text.Substring(0, question.Text.IndexOf('\n') + 1);
             question.CaretIndex = question.Text.Length;
             question.Focus();
+            UpdateComposer();
+        }
+
+        private bool ReadyToAsk()
+        {
+            if (preparingImage) return false;
+            if (draftImage != null) return true;
+            string value = question.Text;
+            int first = starterPrefix == null ? 0 : starterPrefix.Length;
+            for (int i=first; i<value.Length; i++)
+                if (!Char.IsWhiteSpace(value[i])) return true;
+            return false;
         }
 
         private static SolidColorBrush BrushOf(string color)
@@ -179,33 +189,29 @@ namespace QuickAI
         private void UpdatePreferences()
         {
             bool configured = !String.IsNullOrEmpty(preferences.ApiKey);
-            Find<TextBlock>("ModelName").Text = preferences.Model;
-            Find<Button>("ModelButton").ToolTip = ApiEndpoint.Name(preferences.Endpoint) + "  ·  " +
-                preferences.Model + "\nAPI、快捷键与窗口设置（Ctrl+,）";
-            Find<System.Windows.Shapes.Ellipse>("ModelDot").Fill = BrushOf(configured ? "#53835D" : "#969C90");
+            ShowModel(configured);
+            Find<StackPanel>("Identity").ToolTip = preferences.Shortcut.Display + "  呼出或收起";
             bool conflict = desktopAttached && !shortcutRegistered;
-            string wakeHint = conflict ? "可从系统托盘打开窗口" : "按 " + preferences.Shortcut.Display + " 随时唤起";
-            Find<TextBlock>("WelcomeHint").Text = configured ? wakeHint : "连接 OpenAI、DeepSeek 或其他兼容服务";
-            Find<Button>("SetupButton").Visibility = configured ? Visibility.Collapsed : Visibility.Visible;
             string notice = conflict ? preferences.Shortcut.Display + " 无法注册。请在设置中更换快捷键，也可从托盘打开窗口。" : "";
             if (!String.IsNullOrEmpty(providerNotice))
                 notice = notice.Length == 0 ? providerNotice : notice + "\n" + providerNotice;
             Find<TextBlock>("NoticeText").Text = notice;
+            Find<TextBlock>("NoticeText").ToolTip = notice;
             Find<Border>("Notice").Visibility = notice.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
             bool globalUsesNewChat = shortcutRegistered && preferences.Shortcut.Modifiers == ModifierKeys.Control &&
                 preferences.Shortcut.MainKey == Key.N;
             Find<Button>("NewButton").ToolTip = globalUsesNewChat ? "新对话" : "新对话（Ctrl+N）";
             Find<Button>("HistoryButton").ToolTip = shortcutRegistered && preferences.Shortcut.Modifiers == ModifierKeys.Control &&
                 preferences.Shortcut.MainKey == Key.H ? "提问历史" : "提问历史（Ctrl+H）";
-            FitWelcome();
+            RequestFit();
         }
 
         private void UpdateComposer()
         {
             bool busy = current != null;
-            FitWelcome();
-            Find<TextBlock>("Placeholder").Visibility = question.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            send.IsEnabled = busy || (!preparingImage && (draftImage != null || !String.IsNullOrWhiteSpace(question.Text)));
+            bool canSend = ReadyToAsk();
+            PresentComposer(busy,canSend);
+            send.IsEnabled = busy || canSend;
             Find<System.Windows.Shapes.Path>("SendGlyph").Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
             Find<System.Windows.Shapes.Rectangle>("StopGlyph").Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             send.ToolTip = busy ? "停止生成" : "发送（Enter），换行（Shift+Enter）";
@@ -227,7 +233,12 @@ namespace QuickAI
         private void WindowKeyDown(object sender, KeyEventArgs args)
         {
             if (composing || args.Key == Key.ImeProcessed) return;
-            if (args.Key == Key.Escape)
+            if (args.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && CanCopyLatest())
+            {
+                args.Handled = true;
+                if (!args.IsRepeat) CopyAnswer(copyLatest, latestCompleted.Text);
+            }
+            else if (args.Key == Key.Escape)
             {
                 args.Handled = true;
                 CollapseToOrb();
@@ -247,17 +258,6 @@ namespace QuickAI
                 args.Handled = true;
                 if (!args.IsRepeat) Settings();
             }
-        }
-
-        private void NextWord()
-        {
-            var word = Find<TextBlock>("FooterWord");
-            string entry = words.Next();
-            int end = entry.IndexOf(' ');
-            word.Inlines.Clear();
-            word.Inlines.Add(new System.Windows.Documents.Run(entry.Substring(0, end)) {
-                FontFamily = new FontFamily("Segoe UI Semibold"), Foreground = BrushOf("#315E48"), FontSize = 12 });
-            word.Inlines.Add(new System.Windows.Documents.Run(entry.Substring(end)));
         }
 
         internal void CollapseToOrb()
@@ -335,7 +335,7 @@ namespace QuickAI
             }
             if (WindowState == WindowState.Minimized) WindowState = expandedState;
             if (orb != null) orb.StopPresentation();
-            if (!IsVisible) { NextWord(); Show(); }
+            if (!IsVisible) Show();
             if (resumeStream != null) resumeStream();
             Activate();
             question.Focus();
@@ -365,10 +365,11 @@ namespace QuickAI
             history.Clear();
             favoriteButtons.Clear();
             starterPrefix = null;
+            copyLatest = null;
             messages.Children.Clear();
+            ResetReading();
             question.Clear();
             ClearDraftImage();
-            Find<StackPanel>("Welcome").Visibility = Visibility.Visible;
             UpdatePreferences();
             UpdateComposer();
         }
@@ -448,6 +449,7 @@ namespace QuickAI
 
         protected override void OnClosed(EventArgs args)
         {
+            StopMotion();
             if (orb != null) orb.Close();
             base.OnClosed(args);
         }
@@ -465,13 +467,14 @@ namespace QuickAI
         private async Task SubmitDraft()
         {
             string prompt = question.Text.Trim();
-            if (current != null || preparingImage || (prompt.Length == 0 && draftImage == null)) return;
+            if (current != null || !ReadyToAsk()) return;
             if (String.IsNullOrWhiteSpace(preferences.ApiKey)) { Settings(); return; }
             if (!AcceptsPicture(draftImage)) return;
             if (prompt.Length == 0) prompt = "请解读这张图片。";
             var image = draftImage;
             ClearDraftImage();
             question.Clear();
+            starterPrefix = null;
             await Ask(prompt, true, null, image);
         }
 
@@ -479,7 +482,7 @@ namespace QuickAI
         {
             if (picture == null || preferences.Endpoint != ApiEndpoint.DeepSeek ||
                 !String.Equals(preferences.Model, "deepseek-v4-pro", StringComparison.OrdinalIgnoreCase)) return true;
-            ImageFeedback("deepseek-v4-pro 仅支持文字。请切换到 deepseek-flash，或移除图片再发送。");
+            ImageFeedback("DeepSeek V4 Pro 仅支持文字。请切换到 DeepSeek Flash，或移除图片再发送。");
             return false;
         }
 
@@ -494,7 +497,7 @@ namespace QuickAI
 
         private void AddQuestion(string text, AttachedImage picture, string id)
         {
-            var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(32, 0, 0, 18) };
+            var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(36, 0, 0, 16) };
             if (picture != null)
             {
                 var thumbnail = new Image { Source = picture.Preview, MaxWidth = 160, MaxHeight = 95,
@@ -505,14 +508,15 @@ namespace QuickAI
             }
             var body = MessageText(text);
             AutomationProperties.SetName(body, "你的问题");
-            box.Children.Add(new Border { Child = body, Background = BrushOf("#E1EFE6"),
-                Padding = new Thickness(13,9,13,10), CornerRadius = new CornerRadius(14,4,14,14) });
+            box.Children.Add(new Border { Child = body, Background = BrushOf("#E8EEFA"),
+                Padding = new Thickness(14,9,14,10), CornerRadius = new CornerRadius(15,15,5,15) });
             messages.Children.Add(box);
+            Enter(box, 6, 170);
         }
 
         private Button ActionButton(string text)
         {
-            return new Button { Content = text, FontSize = 12, Padding = new Thickness(6,4,6,4), Foreground = BrushOf("#49685A") };
+            return new Button { Content = text, FontSize = 12, Padding = new Thickness(6,4,6,4), Foreground = BrushOf("#46536A") };
         }
 
         private void RefreshFavorite(string id, Button button)
@@ -520,7 +524,7 @@ namespace QuickAI
             if (!archive.Contains(id)) { button.Visibility = Visibility.Collapsed; return; }
             bool saved = archive.IsFavorite(id);
             button.Content = saved ? "已收藏" : "收藏";
-            button.Foreground = BrushOf(saved ? "#875F18" : "#49685A");
+            button.Foreground = BrushOf(saved ? "#875F18" : "#46536A");
             button.ToolTip = saved ? "取消收藏" : "收藏到提问历史";
             AutomationProperties.SetName(button, saved ? "取消收藏" : "收藏回答");
             button.Visibility = Visibility.Visible;
@@ -560,6 +564,7 @@ namespace QuickAI
             if (current != null || exiting) return;
             HideRetry();
             latestCompleted = null;
+            copyLatest = null;
             int targetRevision = providerRevision;
             string endpoint = preferences.Endpoint;
             if (providerNotice != null)
@@ -568,10 +573,9 @@ namespace QuickAI
                 UpdatePreferences();
                 if (messages.Children.Count > 0)
                     messages.Children.Add(new TextBlock { Text = "新对话  ·  " + ApiEndpoint.Name(endpoint),
-                        TextTrimming = TextTrimming.CharacterEllipsis, Foreground = BrushOf("#567467"), FontSize = 12,
+                        TextTrimming = TextTrimming.CharacterEllipsis, Foreground = BrushOf("#52627A"), FontSize = 12,
                         TextAlignment = TextAlignment.Center, Margin = new Thickness(0,4,0,14) });
             }
-            Find<StackPanel>("Welcome").Visibility = Visibility.Collapsed;
             string id = previousId ?? QuestionArchive.NewId();
             if (addQuestion) AddQuestion(prompt, picture, id);
             var turn = new ChatTurn("user", prompt);
@@ -582,43 +586,35 @@ namespace QuickAI
             current = token;
             UpdateComposer();
             var section = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-            var heading = new DockPanel();
-            var count = new TextBlock { FontSize = 11.5, Foreground = BrushOf("#607569"), VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(count, Dock.Right);
-            heading.Children.Add(count);
-            heading.Children.Add(new System.Windows.Shapes.Path {
-                Width = 17, Height = 17, Stretch = Stretch.Uniform, Fill = BrushOf("#297257"),
-                Data = Geometry.Parse("M7,2 Q8,9 14,10 Q8,11 7,18 Q6,11 0,10 Q6,9 7,2 Z M14,0 Q14.5,3 18,4 Q14.5,4.5 14,8 Q13.5,4.5 10,4 Q13.5,3 14,0 Z")
-            });
-            heading.Children.Add(new TextBlock { Text = "Quick AI", ToolTip = ApiEndpoint.Name(endpoint) + "  ·  " + preferences.Model,
-                FontFamily = new FontFamily("Segoe UI Semibold"),
-                Margin = new Thickness(6,0,0,0), Foreground = BrushOf("#205442"), FontSize = 13.5 });
-            section.Children.Add(heading);
+            var count = new TextBlock { FontSize = 11.5, Foreground = BrushOf("#58677D"), VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6,0,0,0), HorizontalAlignment=HorizontalAlignment.Right };
             var answer = new MarkdownAnswer();
             AutomationProperties.SetName(answer, "AI 回答");
-            answer.Margin = new Thickness(-3,7,-2,2);
+            answer.Margin = new Thickness(-3,0,-2,2);
             answer.Visibility = Visibility.Collapsed;
             section.Children.Add(answer);
-            var status = new TextBlock { Text = "正在回答…", Foreground = BrushOf("#637162"),
-                TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0,4,0,3) };
-            section.Children.Add(status);
-            var usage = new TextBlock { FontSize = 11, Foreground = BrushOf("#637162"), Visibility = Visibility.Collapsed,
+            var status = new TextBlock { Text = "正在回答…", Foreground = BrushOf("#58677D"),
+                TextWrapping = TextWrapping.Wrap, FontSize = 13, VerticalAlignment=VerticalAlignment.Center, Margin = new Thickness(0,4,0,4) };
+            var feedback = new DockPanel { Margin = new Thickness(0,0,0,5) };
+            feedback.Children.Add(status);
+            section.Children.Add(feedback);
+            Enter(feedback, 3, 150);
+            var usage = new TextBlock { FontSize = 11, Foreground = BrushOf("#58677D"), Visibility = Visibility.Collapsed,
                 ToolTip = "本次请求总用量，含图片、前文和模型输出" };
             if (picture != null) section.Children.Add(usage);
+            var row = new DockPanel { Visibility = Visibility.Collapsed, Margin=new Thickness(0,3,0,0) };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-5,0,0,0) };
-            section.Children.Add(actions);
+            row.Children.Add(actions);
+            row.Children.Add(count);
+            section.Children.Add(row);
             var copy = ActionButton("复制回答");
             copy.ContentTemplate = (DataTemplate)view.FindResource("CopyLabel");
-            copy.ToolTip = "复制原始 Markdown 和公式";
+            copy.ToolTip = "复制原始 Markdown 和公式。输入框为空时，Ctrl+C 复制最新回答。";
             copy.Visibility = Visibility.Collapsed;
-            copy.Click += delegate {
-                try { Clipboard.SetText(answer.SourceText); copy.ToolTip = "已复制 Markdown 原文"; copy.Content = "已复制"; }
-                catch (System.Runtime.InteropServices.ExternalException) { copy.Content = "复制失败，请重试"; }
-            };
+            copy.Click += delegate { CopyAnswer(copy,answer.SourceText); };
             actions.Children.Add(copy);
             messages.Children.Add(section);
-            scroll.UpdateLayout();
-            scroll.ScrollToEnd();
+            BeginReading();
             question.Focus();
 
             // Batch tokens and leave the dispatcher time for scrolling even as a large table grows.
@@ -642,12 +638,15 @@ namespace QuickAI
                 if (current != token || !IsVisible) return;
                 string chunk;
                 lock (guard) { if (pending.Length == 0) return; chunk = pending.ToString(); pending.Clear(); }
-                bool follow = scroll.ScrollableHeight - scroll.VerticalOffset < 32;
-                answer.Visibility = Visibility.Visible;
-                status.Visibility = Visibility.Collapsed;
+                bool firstChunk = !answer.HasText;
+                if (firstChunk) {
+                    feedback.Visibility = Visibility.Collapsed;
+                    answer.Visibility = Visibility.Visible;
+                    Enter(answer, 3, 110);
+                }
                 var renderTime = System.Diagnostics.Stopwatch.StartNew();
                 answer.AppendMarkdown(chunk);
-                if (follow) { scroll.UpdateLayout(); scroll.ScrollToEnd(); }
+                ReadProgress();
                 timer.Interval = TimeSpan.FromMilliseconds(Math.Min(500, Math.Max(60, renderTime.Elapsed.TotalMilliseconds * 4)));
             };
             // The first delta is shown immediately. No polling while the server is idle or the panel is hidden.
@@ -680,11 +679,14 @@ namespace QuickAI
                 if (current == token)
                 {
                     resumeStream = null;
-                    bool follow = scroll.ScrollableHeight - scroll.VerticalOffset < 32;
                     string tail;
                     lock (guard) { tail = pending.ToString(); pending.Clear(); }
                     string markdown = answer.CompleteWithTail(tail);
-                    if (answer.HasText) answer.Visibility = Visibility.Visible;
+                    if (answer.HasText && answer.Visibility!=Visibility.Visible)
+                    {
+                        answer.Visibility=Visibility.Visible;
+                        Enter(answer,3,110);
+                    }
                     if (failure == null)
                     {
                         if (String.IsNullOrWhiteSpace(markdown)) failure = "这次没有返回可显示的文字。";
@@ -717,7 +719,8 @@ namespace QuickAI
                     current = null;
                     if (!IsVisible && orb != null)
                         orb.SetAnswerState(failure == null ? FloatingOrb.AnswerState.Ready : FloatingOrb.AnswerState.Interrupted);
-                    status.Visibility = failure == null ? Visibility.Collapsed : Visibility.Visible;
+                    feedback.Visibility = failure == null ? Visibility.Collapsed : Visibility.Visible;
+                    if (failure == null) copyLatest = copy;
                     if (failure != null)
                     {
                         status.Text = failure;
@@ -741,8 +744,13 @@ namespace QuickAI
                     }
                     if (answer.HasText) copy.Visibility = Visibility.Visible;
                     if (failure == null && archive != null && saved) AddFavorite(actions, id);
+                    if (answer.HasText || lastRetry != null)
+                    {
+                        row.Visibility = Visibility.Visible;
+                        Enter(row,3,130);
+                    }
                     UpdateComposer();
-                    if (follow) { scroll.UpdateLayout(); scroll.ScrollToEnd(); }
+                    ReadProgress();
                 }
                 picture = null;
                 token.Dispose();

@@ -63,20 +63,20 @@ try {
     $summary = $db.SummaryInformation(12)
     Set-Summary 1 ([int]1252)
     Set-Summary 2 'Installation Database'
-    Set-Summary 3 'Quick AI'
-    Set-Summary 4 'Quick AI'
+    Set-Summary 3 'Knoki'
+    Set-Summary 4 'Knoki'
     Set-Summary 7 'Intel;1033'
     Set-Summary 9 $package
     Set-Summary 14 ([int]500)
     # Compressed source (2) + no elevated privileges required (8).
     Set-Summary 15 ([int]10)
-    Set-Summary 18 'Quick AI MSI builder'
+    Set-Summary 18 'Knoki MSI builder'
     $summary.Persist()
 
     Write-Table 'Property' @(
         'Property~Value','s72~l0','Property~Property',
         "ProductCode~$product","UpgradeCode~$upgrade","ProductVersion~$ProductVersion",
-        'ProductLanguage~1033','ProductName~Quick AI','Manufacturer~Quick AI','INSTALLLEVEL~1',
+        'ProductLanguage~1033','ProductName~Knoki','Manufacturer~Knoki','INSTALLLEVEL~1',
         'ARPNOMODIFY~1','ARPNOREPAIR~1','ARPPRODUCTICON~QuickAI.ico',
         'SecureCustomProperties~OLDERFOUND;NEWERFOUND;STARTUPENABLED'
     )
@@ -92,7 +92,7 @@ try {
     Write-Table 'Feature' @(
         'Feature~Feature_Parent~Title~Description~Display~Level~Directory_~Attributes',
         's38~S38~L64~L255~I2~i2~S72~i2','Feature~Feature',
-        'QuickAI~~Quick AI~~1~1~INSTALLFOLDER~0'
+        'QuickAI~~Knoki~~1~1~INSTALLFOLDER~0'
     )
     Write-Table 'FeatureComponents' @(
         'Feature_~Component_','s38~s72','FeatureComponents~Feature_~Component_','QuickAI~Application'
@@ -112,7 +112,7 @@ try {
     Write-Table 'Shortcut' @(
         'Shortcut~Directory_~Name~Component_~Target~Arguments~Description~Hotkey~Icon_~IconIndex~ShowCmd~WkDir',
         's72~s72~l128~s72~s72~S255~L255~I2~S72~I2~I2~S72','Shortcut~Shortcut',
-        'StartMenuShortcut~ProgramMenuFolder~QUICKAI|Quick AI~Application~[#QuickAI.exe]~~Quick AI~~~~1~INSTALLFOLDER'
+        'StartMenuShortcut~ProgramMenuFolder~Knoki~Application~[#QuickAI.exe]~~Knoki~~~~1~INSTALLFOLDER'
     )
     Write-Table 'Registry' @(
         'Registry~Root~Key~Name~Value~Component_','s72~i2~l255~L255~L0~s72','Registry~Registry',
@@ -142,8 +142,8 @@ try {
     )
     Write-Table 'LaunchCondition' @(
         'Condition~Description','s255~l255','LaunchCondition~Condition',
-        'Installed OR NOT NEWERFOUND~A newer version of Quick AI is already installed.',
-        'NOT ALLUSERS~Quick AI supports per-user installation only.'
+        'Installed OR NOT NEWERFOUND~A newer version of Knoki is already installed.',
+        'NOT ALLUSERS~Knoki supports per-user installation only.'
     )
     Write-Table 'CustomAction' @(
         'Action~Type~Source~Target','s72~i2~S72~S255','CustomAction~Action','SaveInstallLocation~51~ARPINSTALLLOCATION~[INSTALLFOLDER]'

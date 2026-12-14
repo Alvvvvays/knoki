@@ -37,7 +37,7 @@ namespace QuickAI
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             Document = new FlowDocument(live) {
                 FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI"),
-                FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(31, 49, 42)),
+                FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(32,40,56)),
                 LineHeight = 23, LineStackingStrategy = LineStackingStrategy.MaxHeight,
                 PagePadding = new Thickness(0), TextAlignment = TextAlignment.Left
             };

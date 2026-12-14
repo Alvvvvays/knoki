@@ -118,7 +118,7 @@ namespace QuickAI
 
         private void UpdateTrayText()
         {
-            tray.Text = activeShortcut == null ? "Quick AI · 单击显示窗口" : "Quick AI · " + activeShortcut.Display;
+            tray.Text = activeShortcut == null ? "Knoki · 单击显示窗口" : "Knoki · " + activeShortcut.Display;
         }
 
         private void AddItem(string label, Action action)

@@ -8,9 +8,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace QuickAI
 {
@@ -230,6 +233,26 @@ namespace QuickAI
             return Edit(owner, current, applyShortcut, StartupRegistration.ForCurrentProcess(), FilePath);
         }
 
+        // The template sets the final alignment immediately. Animate only the
+        // visual offset, so keyboard focus and the layout never travel with it.
+        private static void SlideSwitch(object sender, RoutedEventArgs args)
+        {
+            var box = (CheckBox)sender;
+            if (!box.IsLoaded || !box.IsVisible || box.Template == null ||
+                !SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast) return;
+            var knob = box.Template.FindName("Knob", box) as FrameworkElement;
+            var track = box.Template.FindName("Switch", box) as FrameworkElement;
+            if (knob == null || track == null) return;
+            double distance = track.ActualWidth - knob.ActualWidth - knob.Margin.Left - knob.Margin.Right;
+            if (distance <= 0) return;
+            var offset = knob.RenderTransform as TranslateTransform;
+            if (offset == null || offset.IsFrozen) knob.RenderTransform = offset = new TranslateTransform();
+            double from = offset.X + (box.IsChecked == true ? -distance : distance);
+            offset.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(130)) {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+            });
+        }
+
         internal static Preferences Edit(Window owner, Preferences current, Func<Hotkey, Action, bool> applyShortcut,
             StartupRegistration startup, string settingsPath)
         {
@@ -237,7 +260,12 @@ namespace QuickAI
             dialog.MaxHeight = SystemParameters.WorkArea.Height;
             dialog.MaxWidth = SystemParameters.WorkArea.Width;
             if (owner != null)
+            {
                 dialog.Owner = owner;
+                var view = owner.Content as FrameworkElement;
+                var bar = view == null ? null : view.TryFindResource(typeof(ScrollBar)) as Style;
+                if (bar != null && !SystemParameters.HighContrast) dialog.Resources[typeof(ScrollBar)] = bar;
+            }
             else
                 dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             var key = (PasswordBox)dialog.FindName("ApiKey");
@@ -271,6 +299,11 @@ namespace QuickAI
             var opacityValue = (TextBlock)dialog.FindName("OrbOpacityValue");
             orbEnabled.IsChecked = current.OrbEnabled;
             hideInFullscreen.IsChecked = current.HideOrbInFullscreen;
+            foreach (CheckBox toggle in new[] { autoStart, orbEnabled, hideInFullscreen })
+            {
+                toggle.Checked += SlideSwitch;
+                toggle.Unchecked += SlideSwitch;
+            }
             sizeSlider.Minimum = MinOrbSize;
             sizeSlider.Maximum = MaxOrbSize;
             sizeSlider.Value = current.OrbSize;
@@ -681,43 +714,48 @@ namespace QuickAI
         private const string DialogXaml = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
         xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Title='Quick AI 设置' Width='470' SizeToContent='Height' ResizeMode='NoResize'
-        WindowStartupLocation='CenterOwner' ShowInTaskbar='False' Background='#F8F9F6'
-        Foreground='#203B33' FontFamily='Segoe UI, Microsoft YaHei UI' FontSize='14'
-        UseLayoutRounding='True' TextOptions.TextFormattingMode='Display'>
+        Title='Knoki · 设置' Width='470' SizeToContent='Height' ResizeMode='NoResize'
+        WindowStartupLocation='CenterOwner' ShowInTaskbar='False' Background='#F5F7FB'
+        Foreground='#202838' FontFamily='Segoe UI, Microsoft YaHei UI' FontSize='14'
+        UseLayoutRounding='True' SnapsToDevicePixels='True' TextOptions.TextFormattingMode='Display'>
   <Window.Resources>
+    <SolidColorBrush x:Key='Accent' Color='#435ED1'/>
+    <SolidColorBrush x:Key='Ink' Color='#202838'/>
+    <SolidColorBrush x:Key='Muted' Color='#58677D'/>
+    <SolidColorBrush x:Key='Mint' Color='#E8EDFF'/>
+    <SolidColorBrush x:Key='Edge' Color='#DCE2EE'/>
     <Style x:Key='Section' TargetType='Border'>
-      <Setter Property='Background' Value='White'/><Setter Property='CornerRadius' Value='12'/>
-      <Setter Property='BorderBrush' Value='#DFE6DF'/><Setter Property='BorderThickness' Value='1'/>
-      <Setter Property='Padding' Value='17,13,17,16'/>
+      <Setter Property='Background' Value='White'/><Setter Property='CornerRadius' Value='14'/>
+      <Setter Property='BorderBrush' Value='{StaticResource Edge}'/><Setter Property='BorderThickness' Value='1'/>
+      <Setter Property='Padding' Value='17,15,17,16'/>
     </Style>
     <Style x:Key='Heading' TargetType='TextBlock'>
       <Setter Property='FontSize' Value='15'/><Setter Property='FontWeight' Value='SemiBold'/>
-      <Setter Property='Foreground' Value='#183F33'/><Setter Property='VerticalAlignment' Value='Center'/>
+      <Setter Property='Foreground' Value='{StaticResource Ink}'/><Setter Property='VerticalAlignment' Value='Center'/>
       <Setter Property='Margin' Value='9,0,0,0'/>
     </Style>
     <Style x:Key='Icon' TargetType='Path'>
       <Setter Property='Width' Value='18'/><Setter Property='Height' Value='18'/>
-      <Setter Property='VerticalAlignment' Value='Center'/><Setter Property='Stroke' Value='#296B52'/>
+      <Setter Property='VerticalAlignment' Value='Center'/><Setter Property='Stroke' Value='{StaticResource Accent}'/>
       <Setter Property='StrokeThickness' Value='1.55'/><Setter Property='StrokeLineJoin' Value='Round'/>
       <Setter Property='StrokeStartLineCap' Value='Round'/><Setter Property='StrokeEndLineCap' Value='Round'/>
     </Style>
     <Style x:Key='Note' TargetType='TextBlock'>
-      <Setter Property='FontSize' Value='12'/><Setter Property='Foreground' Value='#607269'/>
+      <Setter Property='FontSize' Value='12'/><Setter Property='Foreground' Value='{StaticResource Muted}'/>
       <Setter Property='VerticalAlignment' Value='Center'/><Setter Property='TextWrapping' Value='Wrap'/>
     </Style>
     <Style TargetType='Label'>
-      <Setter Property='FontSize' Value='13'/><Setter Property='Foreground' Value='#354D41'/>
+      <Setter Property='FontSize' Value='13'/><Setter Property='Foreground' Value='#202838'/>
       <Setter Property='VerticalAlignment' Value='Center'/><Setter Property='Width' Value='58'/>
       <Setter Property='Padding' Value='0'/>
     </Style>
     <Style TargetType='CheckBox'>
-      <Setter Property='FontSize' Value='13'/><Setter Property='Foreground' Value='#2A4036'/>
+      <Setter Property='FontSize' Value='13'/><Setter Property='Foreground' Value='{StaticResource Ink}'/>
       <Setter Property='Cursor' Value='Hand'/><Setter Property='MinHeight' Value='27'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
-        <Border x:Name='Row' CornerRadius='5' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' Padding='3,1'>
+        <Border x:Name='Row' CornerRadius='8' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' Padding='3,1'>
           <DockPanel>
-            <Border x:Name='Switch' DockPanel.Dock='Right' CornerRadius='10' Width='35' Height='20' Background='#9DAAA4' Margin='10,0,0,0'>
+            <Border x:Name='Switch' DockPanel.Dock='Right' CornerRadius='10' Width='36' Height='20' Background='#97A3B8' Margin='10,0,0,0'>
               <Ellipse x:Name='Knob' Fill='White' Width='14' Height='14' HorizontalAlignment='Left' Margin='3,0'/>
             </Border>
             <ContentPresenter VerticalAlignment='Center'/>
@@ -725,11 +763,12 @@ namespace QuickAI
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property='IsChecked' Value='True'>
-            <Setter TargetName='Switch' Property='Background' Value='#257556'/>
+            <Setter TargetName='Switch' Property='Background' Value='{StaticResource Accent}'/>
             <Setter TargetName='Knob' Property='HorizontalAlignment' Value='Right'/>
           </Trigger>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Row' Property='Background' Value='#F1F6F2'/></Trigger>
-          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Row' Property='BorderBrush' Value='#43876C'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Row' Property='Background' Value='#F1F4F9'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='Row' Property='Background' Value='{StaticResource Mint}'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Row' Property='BorderBrush' Value='{StaticResource Accent}'/></Trigger>
           <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Row' Property='Opacity' Value='0.52'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
@@ -747,31 +786,52 @@ namespace QuickAI
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Slider'>
         <Grid Background='Transparent'>
           <Track x:Name='PART_Track'>
-            <Track.DecreaseRepeatButton><RepeatButton Command='{x:Static Slider.DecreaseLarge}' Style='{StaticResource SliderTrackButton}' Background='#257556'/></Track.DecreaseRepeatButton>
+            <Track.DecreaseRepeatButton><RepeatButton Command='{x:Static Slider.DecreaseLarge}' Style='{StaticResource SliderTrackButton}' Background='{StaticResource Accent}'/></Track.DecreaseRepeatButton>
             <Track.Thumb><Thumb Width='16' Cursor='Hand'><Thumb.Template><ControlTemplate TargetType='Thumb'>
-              <Ellipse Height='16' VerticalAlignment='Center' Fill='White' Stroke='#256A50' StrokeThickness='2'/>
+              <Grid Background='Transparent'>
+                <Ellipse x:Name='Halo' Height='22' Margin='-3,0' VerticalAlignment='Center' Fill='#D9E3FF' Opacity='0'/>
+                <Ellipse x:Name='Grip' Height='16' VerticalAlignment='Center' Fill='White' Stroke='{StaticResource Accent}' StrokeThickness='2'/>
+              </Grid>
+              <ControlTemplate.Triggers>
+                <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Halo' Property='Opacity' Value='1'/></Trigger>
+                <DataTrigger Binding='{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=Slider}}' Value='True'>
+                  <Setter TargetName='Halo' Property='Opacity' Value='1'/>
+                </DataTrigger>
+                <Trigger Property='IsDragging' Value='True'>
+                  <Setter TargetName='Halo' Property='Opacity' Value='1'/>
+                  <Setter TargetName='Grip' Property='StrokeThickness' Value='4'/>
+                </Trigger>
+              </ControlTemplate.Triggers>
             </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-            <Track.IncreaseRepeatButton><RepeatButton Command='{x:Static Slider.IncreaseLarge}' Style='{StaticResource SliderTrackButton}' Background='#DCE6DF'/></Track.IncreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Command='{x:Static Slider.IncreaseLarge}' Style='{StaticResource SliderTrackButton}' Background='{StaticResource Edge}'/></Track.IncreaseRepeatButton>
           </Track>
         </Grid>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key='Field' TargetType='Control'>
       <Setter Property='Height' Value='36'/><Setter Property='Padding' Value='0'/>
-      <Setter Property='Background' Value='White'/><Setter Property='BorderBrush' Value='#CDD9D1'/>
-      <Setter Property='Foreground' Value='#183A2E'/><Setter Property='VerticalContentAlignment' Value='Center'/>
+      <Setter Property='Background' Value='White'/><Setter Property='BorderBrush' Value='#D5DCE7'/>
+      <Setter Property='Foreground' Value='{StaticResource Ink}'/><Setter Property='VerticalContentAlignment' Value='Center'/>
       <Setter Property='Template'>
         <Setter.Value>
           <ControlTemplate TargetType='Control'>
-            <Border x:Name='Outline' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1'
-                    Background='{TemplateBinding Background}' CornerRadius='7' Padding='10,0'>
-              <ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center'
-                            Focusable='False' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Hidden'/>
-            </Border>
+            <Grid>
+              <Border x:Name='Halo' CornerRadius='12' Margin='-2' BorderThickness='2' BorderBrush='Transparent' IsHitTestVisible='False'/>
+              <Border x:Name='Outline' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1'
+                      Background='{TemplateBinding Background}' CornerRadius='10' Padding='10,0'>
+                <ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center'
+                              Focusable='False' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Hidden'/>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Outline' Property='BorderBrush' Value='#8DAE9E'/></Trigger>
+              <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Outline' Property='BorderBrush' Value='#8397E0'/></Trigger>
               <Trigger Property='IsKeyboardFocusWithin' Value='True'>
-                <Setter TargetName='Outline' Property='BorderBrush' Value='#267453'/>
+                <Setter TargetName='Outline' Property='BorderBrush' Value='{StaticResource Accent}'/>
+                <Setter TargetName='Halo' Property='BorderBrush' Value='#D9E3FF'/>
+              </Trigger>
+              <Trigger Property='IsEnabled' Value='False'>
+                <Setter TargetName='Outline' Property='BorderBrush' Value='{StaticResource Edge}'/>
+                <Setter TargetName='Outline' Property='Background' Value='#F5F7FB'/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -780,47 +840,63 @@ namespace QuickAI
     </Style>
     <Style TargetType='Button'>
       <Setter Property='MinWidth' Value='76'/><Setter Property='Height' Value='36'/>
-      <Setter Property='Padding' Value='12,0'/><Setter Property='Background' Value='#ECF3EE'/>
+      <Setter Property='Padding' Value='12,0'/><Setter Property='Background' Value='#F1F4F9'/>
       <Setter Property='FontSize' Value='13'/><Setter Property='FontWeight' Value='SemiBold'/>
-      <Setter Property='Foreground' Value='#235943'/><Setter Property='Cursor' Value='Hand'/>
+      <Setter Property='Foreground' Value='{StaticResource Accent}'/><Setter Property='Cursor' Value='Hand'/>
       <Setter Property='Template'>
         <Setter.Value>
           <ControlTemplate TargetType='Button'>
-            <Border x:Name='Fill' CornerRadius='7' Background='{TemplateBinding Background}'
+            <Border x:Name='Fill' CornerRadius='10' Background='{TemplateBinding Background}'
                     Padding='{TemplateBinding Padding}' BorderThickness='1' BorderBrush='Transparent'>
               <ContentPresenter VerticalAlignment='Center' HorizontalAlignment='Center'/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Fill' Property='BorderBrush' Value='#8BAA99'/></Trigger>
-              <Trigger Property='IsPressed' Value='True'><Setter TargetName='Fill' Property='Opacity' Value='0.78'/></Trigger>
-              <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Fill' Property='BorderBrush' Value='#45876C'/></Trigger>
+              <Trigger Property='IsPressed' Value='True'><Setter TargetName='Fill' Property='Opacity' Value='0.80'/></Trigger>
+              <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Fill' Property='BorderBrush' Value='{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}'/></Trigger>
               <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Fill' Property='Opacity' Value='0.48'/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+      <Style.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'><Setter Property='Background' Value='{StaticResource Mint}'/></Trigger>
+        <Trigger Property='IsDefault' Value='True'>
+          <Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='{StaticResource Accent}'/>
+        </Trigger>
+        <MultiTrigger>
+          <MultiTrigger.Conditions><Condition Property='IsDefault' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions>
+          <Setter Property='Background' Value='#384EB3'/>
+        </MultiTrigger>
+        <Trigger Property='Content' Value='移除'>
+          <Setter Property='Background' Value='#FCF3EF'/><Setter Property='Foreground' Value='#9A4037'/>
+        </Trigger>
+        <MultiTrigger>
+          <MultiTrigger.Conditions><Condition Property='Content' Value='移除'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions>
+          <Setter Property='Background' Value='#F8E3DE'/>
+        </MultiTrigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key='Reset' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
       <Setter Property='MinWidth' Value='0'/><Setter Property='Padding' Value='6,0'/>
       <Setter Property='FontSize' Value='12'/><Setter Property='FontWeight' Value='Normal'/>
       <Setter Property='Height' Value='26'/><Setter Property='Background' Value='Transparent'/>
-      <Setter Property='Margin' Value='0,0,-6,0'/><Setter Property='Foreground' Value='#28664D'/>
+      <Setter Property='Margin' Value='0,0,-6,0'/>
     </Style>
     <Style x:Key='ProviderTab' TargetType='ListBoxItem'>
-      <Setter Property='Foreground' Value='#52685D'/><Setter Property='Cursor' Value='Hand'/>
+      <Setter Property='Foreground' Value='#46536A'/><Setter Property='Cursor' Value='Hand'/>
       <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
       <Setter Property='FontSize' Value='13'/><Setter Property='Height' Value='30'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ListBoxItem'>
-        <Border x:Name='Tab' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' CornerRadius='6'>
+        <Border x:Name='Tab' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' CornerRadius='8'>
           <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Tab' Property='Background' Value='#E3EEE7'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Tab' Property='Background' Value='#DCE2EE'/></Trigger>
           <Trigger Property='IsSelected' Value='True'>
-            <Setter TargetName='Tab' Property='Background' Value='White'/><Setter TargetName='Tab' Property='BorderBrush' Value='#D7E3D9'/>
-            <Setter Property='Foreground' Value='#205442'/><Setter Property='FontWeight' Value='SemiBold'/>
+            <Setter TargetName='Tab' Property='Background' Value='White'/><Setter TargetName='Tab' Property='BorderBrush' Value='#D5DCE7'/>
+            <Setter Property='Foreground' Value='{StaticResource Accent}'/><Setter Property='FontWeight' Value='SemiBold'/>
           </Trigger>
-          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Tab' Property='BorderBrush' Value='#43876C'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Tab' Property='BorderBrush' Value='{StaticResource Accent}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -840,7 +916,7 @@ namespace QuickAI
                      KeyboardNavigation.TabNavigation='Once' KeyboardNavigation.DirectionalNavigation='Contained'
                      Margin='0,0,0,10' TabIndex='0' Focusable='False'>
               <ListBox.Template><ControlTemplate TargetType='ListBox'>
-                <Border Background='#EFF4F0' CornerRadius='8' Padding='3'><ItemsPresenter/></Border>
+                <Border Background='#F1F4F9' CornerRadius='11' Padding='3'><ItemsPresenter/></Border>
               </ControlTemplate></ListBox.Template>
               <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows='1'/></ItemsPanelTemplate></ListBox.ItemsPanel>
               <ListBoxItem Content='OpenAI'/>
@@ -853,10 +929,10 @@ namespace QuickAI
                 <Button x:Name='ResetCustom' DockPanel.Dock='Right' Margin='8,0,0,0' MinWidth='54' Padding='10,0' TabIndex='2'
                         Content='还原' ToolTip='撤销自定义接口的地址、密钥和模型改动' AutomationProperties.Name='还原自定义接口设置'/>
                 <Grid>
-                  <TextBox x:Name='BaseUrl' Style='{StaticResource Field}' MaxLength='1025' TabIndex='1' SelectionBrush='#75AE92'
+                  <TextBox x:Name='BaseUrl' Style='{StaticResource Field}' MaxLength='1025' TabIndex='1' SelectionBrush='#8397E0' CaretBrush='{StaticResource Accent}'
                            AutomationProperties.Name='自定义 HTTPS Base URL' SpellCheck.IsEnabled='False'/>
                   <TextBlock Text='https://example.com/v1' IsHitTestVisible='False' TextTrimming='CharacterEllipsis'
-                             VerticalAlignment='Center' Margin='14,0,8,0' FontSize='13' Foreground='#66796F'>
+                             VerticalAlignment='Center' Margin='13,0,8,0' FontSize='13' Foreground='{StaticResource Muted}'>
                     <TextBlock.Style><Style TargetType='TextBlock'>
                       <Setter Property='Visibility' Value='Collapsed'/>
                       <Style.Triggers>
@@ -872,16 +948,16 @@ namespace QuickAI
               <Label Target='{Binding ElementName=ApiKey}' Content='API Key'/>
               <Button x:Name='KeyAction' DockPanel.Dock='Right' Margin='8,0,0,0' MinWidth='54' Padding='10,0' Content='清空' TabIndex='4'/>
               <Grid>
-                <PasswordBox x:Name='ApiKey' Style='{StaticResource Field}' MaxLength='4097' TabIndex='3'
+                <PasswordBox x:Name='ApiKey' Style='{StaticResource Field}' MaxLength='4097' TabIndex='3' CaretBrush='{StaticResource Accent}'
                              AutomationProperties.HelpText='{Binding Text, ElementName=KeyHint}'
                              AutomationProperties.Name='API Key' InputMethod.IsInputMethodEnabled='False'/>
                 <TextBlock x:Name='KeyHint' VerticalAlignment='Center' Margin='3,0' Padding='11,0'
-                           Foreground='#66796F' IsHitTestVisible='False' TextTrimming='CharacterEllipsis' FontSize='13'/>
+                           Foreground='{StaticResource Muted}' IsHitTestVisible='False' TextTrimming='CharacterEllipsis' FontSize='13'/>
               </Grid>
             </DockPanel>
             <DockPanel Margin='0,10,0,0'>
               <Label Target='{Binding ElementName=Model}' Content='模型 ID'/>
-              <TextBox x:Name='Model' Style='{StaticResource Field}' MaxLength='257' TabIndex='5' SelectionBrush='#75AE92'
+              <TextBox x:Name='Model' Style='{StaticResource Field}' MaxLength='257' TabIndex='5' SelectionBrush='#8397E0' CaretBrush='{StaticResource Accent}'
                        AutomationProperties.Name='模型 ID' ToolTip='填写你的 OpenAI API 项目可用的模型 ID' SpellCheck.IsEnabled='False'/>
             </DockPanel>
             <WrapPanel x:Name='DeepSeekModels' Margin='58,6,0,-4' Visibility='Collapsed'>
@@ -904,13 +980,13 @@ namespace QuickAI
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
               <Label Target='{Binding ElementName=ShortcutBox}' Content='全局唤起'/>
-              <TextBox x:Name='ShortcutBox' Grid.Column='1' Style='{StaticResource Field}' MaxLength='80' TabIndex='8' SelectionBrush='#75AE92'
+              <TextBox x:Name='ShortcutBox' Grid.Column='1' Style='{StaticResource Field}' MaxLength='80' TabIndex='8' SelectionBrush='#8397E0' CaretBrush='{StaticResource Accent}'
                        AutomationProperties.Name='全局唤醒快捷键' SpellCheck.IsEnabled='False'/>
               <Button x:Name='RecordShortcut' Content='录制' Grid.Column='2' Width='74' TabIndex='9' Padding='6,0' Margin='8,0,0,0'
                       AutomationProperties.Name='录制全局快捷键'/>
             </Grid>
             <TextBlock x:Name='ShortcutHint' Style='{StaticResource Note}' Margin='58,5,0,0'/>
-            <CheckBox x:Name='AutoStart' Content='登录 Windows 时自动启动 Quick AI' Margin='-4,10,-4,0'/>
+              <CheckBox x:Name='AutoStart' Content='登录 Windows 时自动启动 Knoki' Margin='-4,10,-4,0'/>
             <TextBlock x:Name='StartupNote' Visibility='Collapsed' Style='{StaticResource Note}' Margin='0,2,0,0'/>
           </StackPanel>
         </Border>
@@ -934,23 +1010,23 @@ namespace QuickAI
               <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='108'/></Grid.ColumnDefinitions>
               <StackPanel Margin='0,0,20,0' VerticalAlignment='Center'>
                 <DockPanel>
-                  <TextBlock x:Name='OrbSizeValue' DockPanel.Dock='Right' Foreground='#245F48' FontSize='13' FontWeight='SemiBold'/>
+                  <TextBlock x:Name='OrbSizeValue' DockPanel.Dock='Right' Foreground='{StaticResource Accent}' FontSize='13' FontWeight='SemiBold'/>
                   <TextBlock Text='直径' FontSize='13' ToolTip='按 Windows 逻辑像素计算'/>
                 </DockPanel>
                 <Slider x:Name='OrbSizeSlider' Style='{StaticResource AppearanceSlider}' Margin='0,2,0,9' AutomationProperties.Name='悬浮球直径'/>
                 <DockPanel>
-                  <TextBlock x:Name='OrbOpacityValue' DockPanel.Dock='Right' Foreground='#245F48' FontSize='13' FontWeight='SemiBold'/>
+                  <TextBlock x:Name='OrbOpacityValue' DockPanel.Dock='Right' Foreground='{StaticResource Accent}' FontSize='13' FontWeight='SemiBold'/>
                   <TextBlock Text='不透明度' FontSize='13' ToolTip='100% 为完全不透明'/>
                 </DockPanel>
                 <Slider x:Name='OrbOpacitySlider' Style='{StaticResource AppearanceSlider}' Margin='0,2,0,0'
                         ToolTip='100% 为完全不透明' AutomationProperties.Name='悬浮球不透明度'/>
               </StackPanel>
-              <Border Grid.Column='1' Height='108' CornerRadius='9' BorderThickness='1' BorderBrush='#DFE9E1' ToolTip='实际大小预览'>
+              <Border Grid.Column='1' Height='108' CornerRadius='12' BorderThickness='1' BorderBrush='{StaticResource Edge}' ToolTip='实际大小预览'>
                 <Border.Background>
                   <DrawingBrush Viewport='0,0,16,16' ViewportUnits='Absolute' TileMode='Tile'>
                     <DrawingBrush.Drawing><DrawingGroup>
-                      <GeometryDrawing Brush='#F7F9F7' Geometry='M0,0 H16 V16 H0 Z'/>
-                      <GeometryDrawing Brush='#E9EFEB' Geometry='M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z'/>
+                      <GeometryDrawing Brush='#F5F7FB' Geometry='M0,0 H16 V16 H0 Z'/>
+                      <GeometryDrawing Brush='#DCE2EE' Geometry='M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z'/>
                     </DrawingGroup></DrawingBrush.Drawing>
                   </DrawingBrush>
                 </Border.Background>
@@ -962,12 +1038,12 @@ namespace QuickAI
         </Border>
       </StackPanel>
     </ScrollViewer>
-    <Border Grid.Row='1' Background='White' BorderBrush='#E0E8E2' BorderThickness='0,1,0,0' Padding='17,12,17,13'>
+    <Border Grid.Row='1' Background='White' BorderBrush='{StaticResource Edge}' BorderThickness='0,1,0,0' Padding='17,12,17,13'>
       <StackPanel>
         <TextBlock x:Name='Message' Visibility='Collapsed' TextWrapping='Wrap' FontSize='13' Foreground='#923B2D' Margin='0,0,0,10'/>
         <StackPanel Orientation='Horizontal' HorizontalAlignment='Right'>
-          <Button Content='取消' IsCancel='True' Margin='0,0,8,0' Background='#F1F4F1' Foreground='#485F53'/>
-          <Button x:Name='Save' Content='保存' IsDefault='True' Background='#205442' Foreground='White' MinWidth='88'/>
+          <Button Content='取消' IsCancel='True' Margin='0,0,8,0' Foreground='#3B485F'/>
+          <Button x:Name='Save' Content='保存' IsDefault='True' MinWidth='88'/>
         </StackPanel>
       </StackPanel>
     </Border>

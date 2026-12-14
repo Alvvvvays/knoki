@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -14,7 +15,7 @@ namespace QuickAI
     internal sealed class FloatingOrb : Window
     {
         internal enum AnswerState { Idle, Generating, Ready, Interrupted }
-        private readonly Ellipse badge;
+        private readonly OrbFace face;
         private const int ExStyle = -20, ToolWindow = 0x80, AppWindow = 0x40000, NoActivate = 0x08000000;
         private const uint KeepZAndFocus = 0x0004 | 0x0010 | 0x0200;
         private const int NearestMonitor = 2;
@@ -33,7 +34,7 @@ namespace QuickAI
         {
             if (restore == null) throw new ArgumentNullException("restore");
             this.restore = restore;
-            Title = "Quick AI 悬浮球";
+            Title = "Knoki · 悬浮球";
             AutomationProperties.SetName(this, Title);
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -46,12 +47,8 @@ namespace QuickAI
             Focusable = false;
             Cursor = Cursors.Hand;
             Width = Height = diameter;
-            var face = (Viewbox)CreateFace();
-            badge = new Ellipse { Width = 12, Height = 12, Stroke = Brushes.White, StrokeThickness = 2,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0,3,3,0), IsHitTestVisible = false };
-            ((Grid)face.Child).Children.Add(badge);
-            Content = face;
+            face = new OrbFace();
+            Content = new Viewbox { Child = face, Stretch = Stretch.Uniform };
             SetAnswerState(AnswerState.Idle);
             dragTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(24) };
             dragTimer.Tick += TrackDrag;
@@ -59,36 +56,148 @@ namespace QuickAI
                 Interval = TimeSpan.FromMilliseconds(300)
             };
             fullscreenTimer.Tick += CheckFullscreen;
-            IsVisibleChanged += delegate { if (!IsVisible) EndGesture(); };
+            MouseEnter += delegate { if (!holding) face.Pose(true, false); };
+            MouseLeave += delegate { if (!holding) face.Pose(false, false); };
+            IsVisibleChanged += delegate {
+                if (!IsVisible) { EndGesture(); face.Rest(); }
+                else face.Appear();
+            };
         }
 
-        // A static marker signals background progress without stealing focus or running an animation.
         internal void SetAnswerState(AnswerState state)
         {
-            badge.Visibility = state == AnswerState.Idle ? Visibility.Collapsed : Visibility.Visible;
-            string hint = "单击打开 Quick AI，拖动调整位置";
-            if (state == AnswerState.Generating) { badge.Fill = Brushes.Goldenrod; hint = "正在回答，单击查看进度"; }
-            if (state == AnswerState.Ready) { badge.Fill = Brushes.MediumSpringGreen; hint = "回答已完成，单击查看"; }
-            if (state == AnswerState.Interrupted) { badge.Fill = Brushes.Coral; hint = "回答未完成，单击查看"; }
+            face.SetState(state);
+            string hint = "单击打开 Knoki，拖动调整位置";
+            if (state == AnswerState.Generating) hint = "正在回答，单击查看进度";
+            if (state == AnswerState.Ready) hint = "回答已完成，单击查看";
+            if (state == AnswerState.Interrupted) hint = "回答未完成，单击查看";
             ((FrameworkElement)Content).ToolTip = hint;
             AutomationProperties.SetHelpText(this, hint);
         }
 
         internal static FrameworkElement CreateFace()
         {
-            var art = new Grid { Width = 48, Height = 48 };
-            art.Children.Add(new Ellipse {
-                Margin = new Thickness(0.6), Fill = new SolidColorBrush(Color.FromRgb(32,84,66)),
-                Stroke = new SolidColorBrush(Color.FromRgb(205,220,203)), StrokeThickness = 1.15
-            });
-            art.Children.Add(new Path {
-                Data = Geometry.Parse("M3,3 L14,3 Q16,3 16,5 L16,12 Q16,14 14,14 L8,14 L4,17 L4,14 L3,14 Q1,14 1,12 L1,5 Q1,3 3,3 Z M5,7 L12,7 M5,10 L10,10"),
-                Width = 23, Height = 23, Stretch = Stretch.Uniform, StrokeThickness = 1.8,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Stroke = new SolidColorBrush(Color.FromRgb(250,249,246)), StrokeLineJoin = PenLineJoin.Round,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
-            });
-            return new Viewbox { Child = art, Stretch = Stretch.Uniform };
+            return new Viewbox { Child = new OrbFace(), Stretch = Stretch.Uniform };
+        }
+
+        // The settings preview and the actual orb use the same 48-unit drawing. Only
+        // the inner plate moves so the native hit area, opacity and drag grip stay put.
+        private sealed class OrbFace : Grid
+        {
+            private static readonly DependencyProperty ContrastProperty = DependencyProperty.Register(
+                "Contrast", typeof(bool), typeof(OrbFace), new PropertyMetadata(false, SystemChanged));
+            private static readonly DependencyProperty AnimationProperty = DependencyProperty.Register(
+                "Animation", typeof(bool), typeof(OrbFace), new PropertyMetadata(true, SystemChanged));
+            private readonly QuickMark mark = new QuickMark { Width = 31, Height = 31 };
+            private readonly Ellipse shade = new Ellipse { Margin = new Thickness(.45,1.1,.45,.1) };
+            private readonly Ellipse plate = new Ellipse { Margin = new Thickness(2.1,1.8,2.1,2.4) };
+            private readonly Ellipse badge = new Ellipse { StrokeThickness = 1.55 };
+            private readonly Path symbol = new Path { StrokeThickness = 1.45, StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+            private readonly ScaleTransform zoom = new ScaleTransform();
+            private readonly TranslateTransform lift = new TranslateTransform();
+            private readonly Grid status = new Grid { Width = 13, Height = 13, HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0,0,5.9,5.9) };
+            private AnswerState state;
+
+            internal OrbFace()
+            {
+                Width = Height = 48;
+                var shadow = new RadialGradientBrush();
+                shadow.GradientStops.Add(new GradientStop(Color.FromArgb(56,19,35,76), .86));
+                shadow.GradientStops.Add(new GradientStop(Color.FromArgb(0,19,35,76), 1));
+                shade.Fill = shadow;
+                Children.Add(shade);
+                var transforms = new TransformGroup();
+                transforms.Children.Add(zoom);
+                transforms.Children.Add(lift);
+                var disc = new Grid { RenderTransformOrigin = new Point(.5,.5), RenderTransform = transforms };
+                disc.Children.Add(plate);
+                disc.Children.Add(mark);
+                status.IsHitTestVisible = false;
+                status.Children.Add(badge);
+                status.Children.Add(symbol);
+                disc.Children.Add(status);
+                Children.Add(disc);
+                SetResourceReference(ContrastProperty, SystemParameters.HighContrastKey);
+                SetResourceReference(AnimationProperty, SystemParameters.ClientAreaAnimationKey);
+                SetState(AnswerState.Idle);
+                Unloaded += delegate { Rest(); };
+            }
+
+            private static void SystemChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+            {
+                var orb = (OrbFace)sender;
+                orb.ApplyColors();
+                if (!orb.Motion) orb.Rest();
+            }
+
+            private void ApplyColors()
+            {
+                bool contrast = (bool)GetValue(ContrastProperty);
+                shade.Visibility = contrast ? Visibility.Hidden : Visibility.Visible;
+                plate.StrokeThickness = contrast ? 1.8 : 1;
+                plate.Stroke = contrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromRgb(192,202,223));
+                plate.Fill = contrast ? (Brush)SystemColors.WindowBrush : new LinearGradientBrush(
+                    Color.FromArgb(255,255,255,255), Color.FromArgb(248,237,241,251), 68);
+                badge.Stroke = contrast ? SystemColors.WindowBrush : Brushes.White;
+                symbol.Stroke = contrast ? SystemColors.HighlightTextBrush : Brushes.White;
+                Color accent = state == AnswerState.Ready ? Color.FromRgb(67,94,209) :
+                    state == AnswerState.Interrupted ? Color.FromRgb(206,87,37) : Color.FromRgb(92,110,153);
+                badge.Fill = contrast ? SystemColors.HighlightBrush : new SolidColorBrush(accent);
+            }
+
+            internal void SetState(AnswerState next)
+            {
+                bool completed = state != next && next == AnswerState.Ready;
+                state = next;
+                mark.SetMood(state == AnswerState.Generating ? "thinking" : state == AnswerState.Ready ?
+                    "ready" : state == AnswerState.Interrupted ? "error" : "idle");
+                status.Visibility = state == AnswerState.Idle ? Visibility.Collapsed : Visibility.Visible;
+                symbol.Data = state == AnswerState.Ready ? Geometry.Parse("M3.8,6.5 L5.6,8.3 9.2,4.7") :
+                    state == AnswerState.Interrupted ? Geometry.Parse("M6.5,3.7 V6.8 M6.5,9 V9.1") :
+                    Geometry.Parse("M6.5,3.9 V6.5 L8.4,7.6");
+                ApplyColors();
+                if (completed && IsVisible && Motion) mark.Greet();
+            }
+
+            private bool Motion
+            {
+                get { return (bool)GetValue(AnimationProperty) && !(bool)GetValue(ContrastProperty); }
+            }
+
+            private static void Tween(Animatable part, DependencyProperty property, double target, int ms)
+            {
+                double start = (double)part.GetValue(property);
+                part.BeginAnimation(property, null);
+                part.SetValue(property, target);
+                if (ms == 0 || start == target) return;
+                part.BeginAnimation(property, new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(ms)) {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+                });
+            }
+
+            private void Transform(double scale, double y, int ms)
+            {
+                Tween(zoom, ScaleTransform.ScaleXProperty, scale, ms);
+                Tween(zoom, ScaleTransform.ScaleYProperty, scale, ms);
+                Tween(lift, TranslateTransform.YProperty, y, ms);
+            }
+
+            internal void Rest() { Transform(1, 0, 0); }
+
+            internal void Appear()
+            {
+                if (!Motion) { Rest(); return; }
+                Transform(.91, 1.25, 0);
+                Transform(1, 0, 190);
+            }
+
+            internal void Pose(bool over, bool pressed)
+            {
+                if (!IsVisible || !Motion) { Rest(); return; }
+                Transform(pressed ? .945 : 1, pressed ? .45 : over ? -.9 : 0, pressed ? 78 : 145);
+            }
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -239,6 +348,7 @@ namespace QuickAI
             thresholdY = Math.Max(2, SystemParameters.MinimumVerticalDragDistance * scale);
             holding = true;
             dragging = false;
+            face.Pose(true, true);
             SetCapture(handle);
             // Windows restricts capture by an inactive window. During a physical press,
             // follow its cursor beyond the orb without installing any global input hook.
@@ -292,6 +402,7 @@ namespace QuickAI
             dragging = false;
             dragTimer.Stop();
             Cursor = Cursors.Hand;
+            face.Pose(IsMouseOver, false);
             if (handle != IntPtr.Zero && GetCapture() == handle) ReleaseCapture();
         }
 

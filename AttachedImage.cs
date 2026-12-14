@@ -47,7 +47,7 @@ namespace QuickAI
             var viewer = new Window {
                 Title = String.Format("图片预览    {0} × {1}", picture.PixelWidth, picture.PixelHeight),
                 Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-                Background = new SolidColorBrush(Color.FromRgb(248,249,246)), FontFamily = owner.FontFamily,
+                Background = new SolidColorBrush(Color.FromRgb(245,247,251)), FontFamily = owner.FontFamily,
                 MinWidth = Math.Min(300, area.Width), MinHeight = Math.Min(200, area.Height),
                 Width = Math.Min(area.Width, Math.Max(400, Math.Min(1040, picture.PixelWidth + 40))),
                 Height = Math.Min(area.Height, Math.Max(270, Math.Min(800, picture.PixelHeight + 96)))
@@ -56,8 +56,8 @@ namespace QuickAI
             RenderOptions.SetBitmapScalingMode(photo, BitmapScalingMode.HighQuality);
             var scroller = new ScrollViewer { Content = photo, Margin = new Thickness(10,10,10,0) };
             var toggle = new Button { Padding = new Thickness(14,4,14,4), Margin = new Thickness(6,8,6,9),
-                Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(187,206,194)),
-                Foreground = new SolidColorBrush(Color.FromRgb(32,84,66)), HorizontalAlignment = HorizontalAlignment.Center,
+                Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(194,203,218)),
+                Foreground = new SolidColorBrush(Color.FromRgb(56,78,179)), HorizontalAlignment = HorizontalAlignment.Center,
                 Cursor = Cursors.Hand, ToolTip = "单击图片也可切换，Esc 关闭预览" };
             var root = new DockPanel();
             DockPanel.SetDock(toggle, Dock.Bottom);

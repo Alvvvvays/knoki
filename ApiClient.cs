@@ -124,7 +124,7 @@ namespace QuickAI
             string image = last.Role == "user" ? last.ImageDataUrl : null;
             bool hasImage = !String.IsNullOrEmpty(image);
             if (hasImage && deepSeek && String.Equals(model, "deepseek-v4-pro", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("deepseek-v4-pro 不支持图片。请换用 deepseek-flash 或移除图片。");
+                throw new InvalidOperationException("DeepSeek V4 Pro 不支持图片。请换用 DeepSeek Flash 或移除图片。");
             if (hasImage) ValidateImageDataUrl(image, cancellationToken);
             var serializer = new JavaScriptSerializer { MaxJsonLength = MaxEventLength };
             var input = new List<object>(messages.Count);

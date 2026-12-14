@@ -230,7 +230,6 @@ namespace QuickAI
             Find<TextBlock>("AttachmentMeta").Text = image == null ? "" :
                 String.Format("{0} × {1}  ·  仅本次发送", image.PixelWidth, image.PixelHeight);
             Find<Border>("AttachmentTray").Visibility = image == null ? Visibility.Collapsed : Visibility.Visible;
-            Find<TextBlock>("Placeholder").Text = image == null ? "输入问题，或粘贴截图…" : "想了解图中的什么？";
         }
 
         private void ClearDraftImage()

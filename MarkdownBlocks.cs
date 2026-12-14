@@ -9,11 +9,11 @@ namespace QuickAI
 {
     internal static class MarkdownBlocks
     {
-        private static readonly Brush Rule = ColorBrush(204, 219, 210);
-        private static readonly Brush Header = ColorBrush(226, 239, 231);
-        private static readonly Brush Stripe = ColorBrush(242, 247, 243);
-        private static readonly Brush CodeBackground = ColorBrush(236, 242, 238);
-        private static readonly Brush QuoteRule = ColorBrush(131, 156, 134);
+        private static readonly Brush Rule = ColorBrush(215,221,233);
+        private static readonly Brush Header = ColorBrush(234,239,249);
+        private static readonly Brush Stripe = ColorBrush(248,249,252);
+        private static readonly Brush CodeBackground = ColorBrush(237,241,248);
+        private static readonly Brush QuoteRule = ColorBrush(143,161,200);
         private static readonly FontFamily CodeFont = new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI");
         private const int MaxTableColumns = 24;
         private const int MaxNativeTableCells = 2048;

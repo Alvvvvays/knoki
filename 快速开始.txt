@@ -1,34 +1,40 @@
-﻿Quick AI 0.6.0  |  Windows 10 / 11
+Knoki 1.0.0  |  Windows 10 / 11
 
-一、安装
-解压后双击 QuickAI-Setup.exe，按提示安装。已装旧版请先右键托盘图标，选择「退出」。
-程序安装在当前 Windows 账户下。首次安装可选择登录时自动启动。
+一、打开 Knoki
+已有旧版在运行时，先右键托盘图标，选择「退出」。
+双击 Knoki-Setup-1.0.0.exe 安装或升级，也可直接打开 Knoki-1.0.0.exe。
+安装后从开始菜单打开 Knoki。首次安装时可选择登录 Windows 后自动启动。
+本版更名为 Knoki，兼容旧版设置、历史和收藏。安装版与直接运行版共用当前账户的数据。
 
 二、连接自己的 API
-打开 Quick AI，点「配置 API」或左下角的模型名。选择下面任意一种方式。
+点窗口顶部的「连接模型」，选择下列一种方式。之后点模型名即可返回设置。
+模型显示名称可能与 ID 不同。设置和请求仍使用你填写的完整模型 ID。
 
 • DeepSeek
   登录 https://platform.deepseek.com/api_keys 创建自己的 API Key，并确认账户有可用额度。
   选择「DeepSeek」，粘贴密钥，保留默认的 deepseek-flash，点「保存」。
-  Flash 可用于图文提问。V4 Pro 仅支持文字。Quick AI 默认使用非思考模式。
+  Flash 可用于图文提问。V4 Pro 仅支持文字。Knoki 默认对 DeepSeek 官方接口使用非思考模式。
 
 • OpenAI
   选择「OpenAI」，填写自己的 API Key 和项目可用的模型 ID，点「保存」。
   密钥管理见 https://platform.openai.com/api-keys
 
 • 其他兼容服务
-  选择「自定义兼容」，填写服务商提供的 HTTPS Base URL、API Key 和模型 ID。
+  选择「自定义兼容」，填写服务商提供的 HTTPS Base URL、API Key 和模型 ID，点「保存」。
   接口需支持 Bearer 认证和流式 Chat Completions。可直接填写以 /chat/completions 结尾的完整地址。
-  只填写可信的服务器地址。更改地址后请重新填写密钥，确认内容无误再发送。
+  只填写可信的服务地址。更改地址后请重新填写密钥，确认内容无误再发送。
 
 三、随手提问
-Ctrl + Alt + 空格  呼出或收起窗口，可在设置中修改
-Enter  发送      Shift + Enter  换行      Esc  收起
-Ctrl + V  粘贴截图，也可拖入一张 PNG 或 JPEG
-Ctrl + H  搜索历史与收藏      Ctrl + N  新建对话并清空草稿
+点悬浮球、托盘图标或用快捷键唤出输入框。Enter 发送，Shift + Enter 换行。
+默认唤出键是 Ctrl + Alt + 空格。点顶部模型名，在「快捷键与启动」中点「录制」，按下新组合后保存。
+左下角三个图标依次是中英互译、提炼要点、选择图片。
+翻译或提炼时，先贴原文再点图标，确认后发送。再点一次可撤下未改动的指令，保留原文。
+看图时可按 Ctrl + V 粘贴截图，也可拖入一张 PNG 或 JPEG。
 
-回答生成中收起窗口，下次打开还能接着看。看完、没有草稿时再收起，下次就是新对话。
+回答完成后，点「复制回答」。光标在空输入框内且没有附图时，按 Ctrl + C 可复制最新回答。
+按 Esc 或点右上角横线收起。回答还在生成或有草稿时，下次可接着看。答完且无草稿时收起，下次会开始新对话。
+Ctrl + H  打开历史与收藏      Ctrl + N  新建对话并清空草稿      Ctrl + 逗号  打开设置
 
 安装包不含密钥或试用额度。调用费用由你选择的服务商从你的 API 账户结算。
-提问及附图会发给该服务商，请遵守所在单位的数据保密要求。不要向他人发送密钥或配置文件。
-本版本未进行 Windows 代码签名。项目主页 https://github.com/Alvvvvays/quick-ai
+提问、当前对话的前文和本次附图会发给所选服务商。请只发送允许外发的内容，不要分享密钥或配置文件。
+本版本未进行 Windows 代码签名。项目主页 https://github.com/Alvvvvays/knoki

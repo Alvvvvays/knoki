@@ -4,11 +4,11 @@ using System.Runtime.Versioning;
 using System.Windows;
 using System.Windows.Threading;
 
-[assembly: AssemblyTitle("Quick AI")]
+[assembly: AssemblyTitle("Knoki")]
 [assembly: AssemblyDescription("Windows 桌面快捷问答")]
-[assembly: AssemblyProduct("Quick AI")]
-[assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.0")]
+[assembly: AssemblyProduct("Knoki")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace QuickAI
@@ -53,8 +53,8 @@ namespace QuickAI
             catch (Exception error)
             {
                 if (startup) { Environment.ExitCode = 1; return; }
-                MessageBox.Show("Quick AI 无法继续运行。\n" + error.GetBaseException().Message,
-                    "Quick AI", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("Knoki 无法继续运行。\n" + error.GetBaseException().Message,
+                    "Knoki", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

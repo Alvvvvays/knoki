@@ -11,6 +11,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
 namespace QuickAI
@@ -66,7 +67,7 @@ namespace QuickAI
                     dialog.Owner = owner;
                     var view = owner.Content as FrameworkElement;
                     var style = view == null ? null : view.TryFindResource(typeof(ScrollBar)) as Style;
-                    if (style != null) dialog.Resources[typeof(ScrollBar)] = style;
+                    if (style != null && !SystemParameters.HighContrast) dialog.Resources[typeof(ScrollBar)] = style;
                 }
                 else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
                 rows = Find<StackPanel>("Entries");
@@ -191,7 +192,8 @@ namespace QuickAI
                     ArchivedQuestion entry = SearchRecord(id, version);
                     if (entry != null && (entry.Prompt.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                         entry.Answer.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        entry.Model.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0))
+                        entry.Model.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        ModelCaption.FromId(entry.Model).Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0))
                         matches.Add(id);
                 }
                 return matches.ToArray();
@@ -321,10 +323,10 @@ namespace QuickAI
                 var title = new TextBlock { Text = prompt, FontSize = 15, FontWeight = FontWeights.Medium,
                     TextTrimming = TextTrimming.CharacterEllipsis };
                 Highlight(title, query);
-                string metaText = Date(entry, true) + "   ·   " + entry.Model;
+                string metaText = Date(entry, true) + "   ·   " + ModelCaption.FromId(entry.Model).Text;
                 if (entry.HasImage) metaText += "   ·   含图";
                 if (!String.IsNullOrEmpty(entry.Status) && entry.Status != "已回答") metaText += "   ·   " + entry.Status;
-                var meta = new TextBlock { Text = metaText, FontSize = 12, Foreground = (Brush)dialog.Resources["Muted"],
+                var meta = new TextBlock { Text = metaText, ToolTip = entry.Model, FontSize = 12, Foreground = (Brush)dialog.Resources["Muted"],
                     Margin = new Thickness(0,4,0,0), TextTrimming = TextTrimming.CharacterEllipsis };
                 Highlight(meta, query);
                 var pair = new StackPanel();
@@ -370,7 +372,7 @@ namespace QuickAI
                 confirm.MaxHeight = SystemParameters.WorkArea.Height;
                 var subject = (TextBox)confirm.FindName("TargetQuestion");
                 subject.Text = String.IsNullOrWhiteSpace(entry.Prompt) ? (entry.HasImage ? "图片提问" : "无文字提问") : entry.Prompt;
-                ((TextBlock)confirm.FindName("TargetInfo")).Text = Date(entry) + "   ·   " + entry.Model;
+                ((TextBlock)confirm.FindName("TargetInfo")).Text = Date(entry) + "   ·   " + ModelCaption.FromId(entry.Model).Text;
                 ((TextBlock)confirm.FindName("DeleteEffect")).Text = entry.HasImage ?
                     "问题、回答和所附图片将一起删除，无法恢复。" : "问题和回答将一起删除，无法恢复。";
                 var cancel = (Button)confirm.FindName("CancelDelete");
@@ -405,6 +407,17 @@ namespace QuickAI
                 AutomationProperties.SetName(button, label);
             }
 
+            // Fade only newly displayed content, not every search result or keystroke.
+            private static void Reveal(UIElement content)
+            {
+                if (SystemParameters.HighContrast || !SystemParameters.ClientAreaAnimation) return;
+                content.BeginAnimation(UIElement.OpacityProperty,
+                    new DoubleAnimation(0.48, 1, TimeSpan.FromMilliseconds(120)) {
+                        EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                        FillBehavior = FillBehavior.Stop
+                    });
+            }
+
             private async Task ToggleFavorite(ArchivedQuestion entry)
             {
                 bool value = !entry.IsFavorite;
@@ -421,11 +434,13 @@ namespace QuickAI
                 {
                     ((ArchivedQuestion)rowStar.Tag).IsFavorite = value;
                     SetStar(rowStar,value,false);
+                    if (rowStar.IsVisible) Reveal(rowStar);
                 }
                 if (currentDetail != null && currentDetail.Id == entry.Id)
                 {
                     currentDetail.IsFavorite = value;
                     SetStar(favoriteDetail,value,true);
+                    Reveal(favoriteDetail);
                 }
                 SetNotice(currentDetail == null ? listNotice : null);
             }
@@ -496,7 +511,7 @@ namespace QuickAI
                 SetStar(favoriteDetail,entry.IsFavorite,true);
                 SetNotice(null);
                 var reading = Find<StackPanel>("Reading");
-                var info = new TextBlock { Text = Date(entry) + "   ·   " + entry.Model, FontSize = 12,
+                var info = new TextBlock { Text = Date(entry), FontSize = 12,
                     TextWrapping = TextWrapping.Wrap, Foreground = (Brush)dialog.Resources["Muted"] };
                 reading.Children.Add(info);
                 var question = new TextBox { Text = entry.Prompt ?? "", IsReadOnly = true, IsTabStop = false, IsUndoEnabled = false,
@@ -512,7 +527,8 @@ namespace QuickAI
                             Foreground = (Brush)dialog.Resources["Muted"], Margin = new Thickness(0,2,0,12) });
                     else AddPicture(reading, picture);
                 }
-                reading.Children.Add(new TextBlock { Text = "Quick AI", FontSize = 13, FontWeight = FontWeights.SemiBold,
+                reading.Children.Add(new TextBlock { Text = ModelCaption.FromId(entry.Model).Text, ToolTip = entry.Model,
+                    TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 13, FontWeight = FontWeights.SemiBold,
                     Foreground = (Brush)dialog.Resources["Accent"], Margin = new Thickness(0,0,0,5) });
                 if (!String.IsNullOrEmpty(entry.Answer))
                 {
@@ -527,6 +543,7 @@ namespace QuickAI
                         Margin = new Thickness(0,5,0,0), FontSize = 12, TextWrapping = TextWrapping.Wrap,
                         Foreground = (Brush)dialog.Resources["Muted"] });
                 detailScroll.ScrollToHome();
+                Reveal(reading);
             }
 
             private static BitmapSource DecodePicture(byte[] bytes)
@@ -593,19 +610,31 @@ namespace QuickAI
 
         private const string ConfirmLayout = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Title='删除历史记录' WindowStartupLocation='CenterOwner' ShowInTaskbar='False' Background='#F8F9F6'
-        Width='386' SizeToContent='Height' ResizeMode='NoResize' Foreground='#20352D'
-        FontFamily='Segoe UI, Microsoft YaHei UI' FontSize='14' Language='zh-CN' UseLayoutRounding='True'>
+        Title='删除历史记录' WindowStartupLocation='CenterOwner' ShowInTaskbar='False' Background='#F5F7FB'
+        Width='386' SizeToContent='Height' ResizeMode='NoResize' Foreground='#202838'
+        FontFamily='Segoe UI, Microsoft YaHei UI' FontSize='14' Language='zh-CN' UseLayoutRounding='True' TextOptions.TextFormattingMode='Display'>
   <ScrollViewer VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled'>
     <StackPanel Margin='20,18'>
-      <TextBlock Text='删除这条记录？' FontSize='20' FontWeight='SemiBold' Margin='0,0,0,12'/>
-      <TextBox x:Name='TargetQuestion' AutomationProperties.Name='将删除的问题' IsReadOnly='True' IsTabStop='False'
-               BorderThickness='0' Background='Transparent' Padding='0' TextWrapping='Wrap' MaxHeight='104' VerticalScrollBarVisibility='Auto'/>
-      <TextBlock x:Name='TargetInfo' FontSize='12' Foreground='#5F7062' Margin='0,3,0,12' TextWrapping='Wrap'/>
-      <TextBlock x:Name='DeleteEffect' FontSize='13' Foreground='#74463D' TextWrapping='Wrap'/>
+      <DockPanel Margin='0,0,0,14'>
+        <Border Width='32' Height='32' Background='#F8E6E1' CornerRadius='10' Margin='0,0,10,0'>
+          <Path Stroke='#9A4037' Width='16' Height='16' StrokeThickness='1.4' StrokeLineJoin='Round'
+                StrokeStartLineCap='Round' StrokeEndLineCap='Round'
+                Data='M1,4 H15 M5,4 V2 Q5,1 6,1 H10 Q11,1 11,2 V4 M3,4 L4,14 Q4,15 5,15 H11 Q12,15 12,14 L13,4 M6.5,7 V12 M9.5,7 V12'/>
+        </Border>
+        <TextBlock Text='删除这条记录？' FontSize='19' FontWeight='SemiBold' VerticalAlignment='Center'/>
+      </DockPanel>
+      <Border CornerRadius='12' Padding='12,10' Background='White' BorderBrush='#DCE2EE' BorderThickness='1' Margin='0,0,0,10'>
+        <StackPanel>
+          <TextBox x:Name='TargetQuestion' AutomationProperties.Name='将删除的问题' IsReadOnly='True' IsTabStop='False'
+                   BorderThickness='0' Background='Transparent' Foreground='#202838' Padding='0' TextWrapping='Wrap'
+                   MaxHeight='104' VerticalScrollBarVisibility='Auto' SelectionBrush='#8397E0'/>
+          <TextBlock x:Name='TargetInfo' FontSize='12' Foreground='#58677D' Margin='2,5,0,0' TextWrapping='Wrap'/>
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name='DeleteEffect' FontSize='13' Foreground='#8A3F36' TextWrapping='Wrap'/>
       <StackPanel Orientation='Horizontal' HorizontalAlignment='Right' Margin='0,18,0,0'>
-        <Button x:Name='CancelDelete' Content='取消' MinWidth='66' Height='32' IsDefault='True' IsCancel='True' Margin='0,0,8,0'/>
-        <Button x:Name='ConfirmDelete' Content='删除' MinWidth='66' Height='32' Foreground='#823B30' Background='#F3E8E3'/>
+        <Button x:Name='CancelDelete' Content='取消' MinWidth='74' Height='35' IsDefault='True' IsCancel='True' Margin='0,0,8,0'/>
+        <Button x:Name='ConfirmDelete' Content='删除' MinWidth='74' Height='35' Style='{DynamicResource ConfirmAction}'/>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
@@ -613,64 +642,106 @@ namespace QuickAI
 
         private const string Layout = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Title='Quick AI · 提问历史' WindowStartupLocation='CenterOwner' ShowInTaskbar='False' Background='#F8F9F6'
-        Foreground='#20352D' FontFamily='Segoe UI, Microsoft YaHei UI' FontSize='14' Language='zh-CN'
+      Title='Knoki · 提问历史' WindowStartupLocation='CenterOwner' ShowInTaskbar='False' Background='#F5F7FB'
+        Foreground='#202838' FontFamily='Segoe UI, Microsoft YaHei UI' FontSize='14' Language='zh-CN'
         UseLayoutRounding='True' SnapsToDevicePixels='True' TextOptions.TextFormattingMode='Display'>
   <Window.Resources>
-    <SolidColorBrush x:Key='Ink' Color='#20352D'/><SolidColorBrush x:Key='Accent' Color='#205442'/>
-    <SolidColorBrush x:Key='Muted' Color='#62756B'/>
-    <SolidColorBrush x:Key='Highlight' Color='#D9EFDD'/>
+    <SolidColorBrush x:Key='Ink' Color='#202838'/><SolidColorBrush x:Key='Accent' Color='#435ED1'/>
+    <SolidColorBrush x:Key='Muted' Color='#58677D'/>
+    <SolidColorBrush x:Key='Highlight' Color='#D9E3FF'/>
+    <SolidColorBrush x:Key='Mint' Color='#E8EDFF'/>
+    <SolidColorBrush x:Key='Edge' Color='#DCE2EE'/>
+    <SolidColorBrush x:Key='Amber' Color='#A36A18'/>
     <Style TargetType='Button'>
-      <Setter Property='Background' Value='#EAF1EC'/><Setter Property='Foreground' Value='{StaticResource Accent}'/>
-      <Setter Property='Padding' Value='9,5'/><Setter Property='Cursor' Value='Hand'/>
+      <Setter Property='Background' Value='#F1F4F9'/><Setter Property='Foreground' Value='{StaticResource Accent}'/>
+      <Setter Property='Padding' Value='11,6'/><Setter Property='Cursor' Value='Hand'/>
       <Setter Property='FontSize' Value='13'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
         <Border x:Name='Frame' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'
-                CornerRadius='7' BorderThickness='1' BorderBrush='Transparent'>
+                CornerRadius='10' BorderThickness='1' BorderBrush='Transparent'>
           <ContentPresenter VerticalAlignment='Center' HorizontalAlignment='Center'/>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Frame' Property='Background' Value='#DDEAE2'/></Trigger>
-          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Frame' Property='BorderBrush' Value='#557F6C'/></Trigger>
-          <Trigger Property='IsPressed' Value='True'><Setter TargetName='Frame' Property='Opacity' Value='0.72'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'>
+            <Setter TargetName='Frame' Property='BorderBrush' Value='{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}'/>
+          </Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='Frame' Property='Opacity' Value='0.78'/></Trigger>
           <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Frame' Property='Opacity' Value='0.42'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
+      <Style.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'><Setter Property='Background' Value='{StaticResource Mint}'/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key='Quiet' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
+      <Setter Property='Background' Value='Transparent'/>
+    </Style>
+    <Style x:Key='ConfirmAction' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
+      <Setter Property='Foreground' Value='#92392F'/><Setter Property='Background' Value='#F8E6E1'/>
+      <Setter Property='FontWeight' Value='SemiBold'/>
+      <Style.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'>
+          <Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='#A64035'/>
+        </Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key='DeleteAction' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
-      <Setter Property='Foreground' Value='#728178'/><Setter Property='Background' Value='Transparent'/>
+      <Setter Property='Foreground' Value='{StaticResource Muted}'/><Setter Property='Background' Value='Transparent'/>
       <Setter Property='Padding' Value='7'/><Setter Property='Margin' Value='2,0,6,0'/>
       <Setter Property='ContentTemplate'><Setter.Value><DataTemplate>
         <Path Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}'
               StrokeThickness='1.3' StrokeLineJoin='Round' StrokeStartLineCap='Round' StrokeEndLineCap='Round'
               Data='M1,4 H15 M5,4 V2 Q5,1 6,1 H10 Q11,1 11,2 V4 M3,4 L4,14 Q4,15 5,15 H11 Q12,15 12,14 L13,4 M6.5,7 V12 M9.5,7 V12' Width='16' Height='16'/>
       </DataTemplate></Setter.Value></Setter>
-      <Style.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter Property='Foreground' Value='#A4443C'/></Trigger></Style.Triggers>
+      <Style.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'>
+          <Setter Property='Foreground' Value='#A64035'/><Setter Property='Background' Value='#FBE9E4'/>
+        </Trigger>
+        <Trigger Property='IsKeyboardFocused' Value='True'><Setter Property='Foreground' Value='#A64035'/></Trigger>
+      </Style.Triggers>
     </Style>
-    <Style x:Key='StarAction' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
+    <Style x:Key='StarAccent' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
+      <Style.Triggers>
+        <Trigger Property='Content' Value='★ 已收藏'>
+          <Setter Property='Foreground' Value='{StaticResource Amber}'/><Setter Property='Background' Value='#FCF3E1'/>
+        </Trigger>
+        <Trigger Property='IsMouseOver' Value='True'>
+          <Setter Property='Foreground' Value='#925B0A'/><Setter Property='Background' Value='#F9ECD2'/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key='StarAction' TargetType='Button' BasedOn='{StaticResource StarAccent}'>
       <Setter Property='Background' Value='Transparent'/><Setter Property='FontSize' Value='19'/>
       <Setter Property='Width' Value='32'/><Setter Property='Height' Value='32'/><Setter Property='FontFamily' Value='Segoe UI Symbol'/>
-      <Setter Property='Foreground' Value='#728178'/><Setter Property='Padding' Value='0,0,0,2'/>
-      <Style.Triggers><Trigger Property='Content' Value='★'><Setter Property='Foreground' Value='#AD711E'/></Trigger></Style.Triggers>
+      <Setter Property='Foreground' Value='{StaticResource Muted}'/><Setter Property='Padding' Value='0,0,0,2'/>
+      <Style.Triggers><Trigger Property='Content' Value='★'><Setter Property='Foreground' Value='{StaticResource Amber}'/></Trigger></Style.Triggers>
     </Style>
     <Style x:Key='HistoryRow' TargetType='DockPanel'>
       <Setter Property='Background' Value='Transparent'/>
       <Style.Triggers>
-        <Trigger Property='IsMouseOver' Value='True'><Setter Property='Background' Value='#EFF5F0'/></Trigger>
-        <Trigger Property='IsKeyboardFocusWithin' Value='True'><Setter Property='Background' Value='#EAF2ED'/></Trigger>
+        <Trigger Property='IsMouseOver' Value='True'><Setter Property='Background' Value='#F1F4F9'/></Trigger>
+        <Trigger Property='IsKeyboardFocusWithin' Value='True'><Setter Property='Background' Value='{StaticResource Mint}'/></Trigger>
       </Style.Triggers>
     </Style>
     <Style x:Key='Entry' TargetType='Button'>
       <Setter Property='Foreground' Value='{StaticResource Ink}'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
-        <Border Padding='13,11,5,11' Background='Transparent' BorderBrush='#E9EDE8' BorderThickness='0,0,0,1'>
-          <ContentPresenter HorizontalAlignment='Stretch'/>
-        </Border>
+        <Grid Background='Transparent'>
+          <Border x:Name='Mark' Width='3' HorizontalAlignment='Left' Margin='0,12' CornerRadius='2'/>
+          <Border x:Name='Line' Margin='14,0,5,0' Padding='0,12,0,12' BorderBrush='#DCE2EE' BorderThickness='0,0,0,1'>
+            <ContentPresenter HorizontalAlignment='Stretch'/>
+          </Border>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Mark' Property='Background' Value='#97A3B8'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Mark' Property='Background' Value='{StaticResource Accent}'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='Line' Property='Opacity' Value='0.72'/></Trigger>
+        </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key='Filter' TargetType='CheckBox'>
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Foreground' Value='{StaticResource Accent}'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
-        <Border x:Name='Frame' CornerRadius='8' Padding='10,5' BorderThickness='1' BorderBrush='#D9E3DB' Background='White'>
+        <Border x:Name='Frame' CornerRadius='10' Padding='10,6' BorderThickness='1' BorderBrush='{StaticResource Edge}' Background='White'>
           <StackPanel Orientation='Horizontal'>
             <Path x:Name='Star' Data='M8,1 L10.3,5.6 15.4,6.3 11.7,9.9 12.6,15 8,12.6 3.4,15 4.3,9.9 0.6,6.3 5.7,5.6 Z'
                 Stroke='{TemplateBinding Foreground}' StrokeThickness='1.2' StrokeLineJoin='Round' Width='16' Height='16' VerticalAlignment='Center'/>
@@ -678,13 +749,15 @@ namespace QuickAI
           </StackPanel>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Frame' Property='Background' Value='#ECF3ED'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Frame' Property='Background' Value='#F1F4F9'/></Trigger>
           <Trigger Property='IsChecked' Value='True'>
-            <Setter TargetName='Frame' Property='Background' Value='#DDEEE3'/>
-            <Setter TargetName='Frame' Property='BorderBrush' Value='#B5D1BC'/>
-            <Setter TargetName='Star' Property='Fill' Value='{StaticResource Accent}'/>
+            <Setter TargetName='Frame' Property='Background' Value='#FCF3E1'/>
+            <Setter TargetName='Frame' Property='BorderBrush' Value='#EED7AC'/>
+            <Setter Property='Foreground' Value='#91580F'/>
+            <Setter TargetName='Star' Property='Fill' Value='{StaticResource Amber}'/>
           </Trigger>
-          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Frame' Property='BorderBrush' Value='#557F6C'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='Frame' Property='Opacity' Value='0.76'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Frame' Property='BorderBrush' Value='{StaticResource Accent}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -701,7 +774,7 @@ namespace QuickAI
                  TextTrimming='CharacterEllipsis'/>
     </DockPanel>
     <DockPanel x:Name='DetailHeader' LastChildFill='False' Visibility='Collapsed' Margin='0,0,0,12'>
-      <Button x:Name='Back' Background='Transparent' Padding='5,5' AutomationProperties.Name='返回历史列表' ToolTip='返回列表 (Esc)'>
+      <Button x:Name='Back' Style='{StaticResource Quiet}' Padding='5,5' AutomationProperties.Name='返回历史列表' ToolTip='返回列表 (Esc)'>
         <StackPanel Orientation='Horizontal'>
           <Path Width='16' Height='16' Stroke='{StaticResource Accent}' StrokeThickness='1.6' StrokeLineJoin='Round'
                 VerticalAlignment='Center' Data='M8,2 L2,8 8,14 M2,8 H15'/>
@@ -710,45 +783,52 @@ namespace QuickAI
       </Button>
       <Button x:Name='DeleteDetail' DockPanel.Dock='Right' Visibility='Collapsed' Content='删除' Margin='4,0,0,0'
               Style='{StaticResource DeleteAction}' ToolTip='删除这条历史记录' AutomationProperties.Name='删除这条历史记录'/>
-      <Button x:Name='FavoriteDetail' DockPanel.Dock='Right' Visibility='Collapsed' Padding='6,5'/>
+      <Button x:Name='FavoriteDetail' DockPanel.Dock='Right' Visibility='Collapsed' Padding='6,5' Style='{StaticResource StarAccent}'/>
       <Button x:Name='CopyDetail' DockPanel.Dock='Right' Visibility='Collapsed' Padding='6,5' Margin='0,0,6,0'
               ToolTip='复制 Markdown 原文' AutomationProperties.Name='复制回答'/>
     </DockPanel>
     <TextBlock x:Name='Notice' Grid.Row='1' FontSize='13' Foreground='{StaticResource Muted}' TextWrapping='Wrap' Margin='0,0,0,10' Visibility='Collapsed'/>
     <Grid x:Name='ListPage' Grid.Row='2'>
       <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='*'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
-      <Border Background='White' CornerRadius='10' BorderThickness='1' Height='39' Margin='0,0,0,11' Padding='11,0,5,0'>
+      <Border Background='White' CornerRadius='12' Height='42' Margin='0,0,0,12'>
         <Border.Style><Style TargetType='Border'>
-          <Setter Property='BorderBrush' Value='#D7E1D8'/>
-          <Style.Triggers><Trigger Property='IsKeyboardFocusWithin' Value='True'><Setter Property='BorderBrush' Value='#749A85'/></Trigger></Style.Triggers>
+          <Setter Property='BorderBrush' Value='{StaticResource Edge}'/>
+          <Setter Property='BorderThickness' Value='1'/><Setter Property='Padding' Value='11,1,5,1'/>
+          <Style.Triggers>
+            <Trigger Property='IsMouseOver' Value='True'><Setter Property='BorderBrush' Value='#8397E0'/></Trigger>
+            <Trigger Property='IsKeyboardFocusWithin' Value='True'>
+              <Setter Property='BorderBrush' Value='{StaticResource Accent}'/>
+              <Setter Property='BorderThickness' Value='2'/><Setter Property='Padding' Value='10,0,4,0'/>
+            </Trigger>
+          </Style.Triggers>
         </Style></Border.Style>
         <DockPanel>
           <Path Data='M12.5,7 A5.5,5.5 0 1 1 1.5,7 A5.5,5.5 0 1 1 12.5,7 M11,11 L16,16' Stroke='{StaticResource Muted}' StrokeThickness='1.5'
                 StrokeEndLineCap='Round' Width='17' Height='17' Margin='0,0,7,0' VerticalAlignment='Center'/>
           <Button x:Name='ClearSearch' Visibility='Collapsed' DockPanel.Dock='Right' Width='28' Height='28'
-                  Background='Transparent' Padding='4' AutomationProperties.Name='清空搜索' ToolTip='清空搜索 (Esc)'>
+                  Style='{StaticResource Quiet}' Padding='4' AutomationProperties.Name='清空搜索' ToolTip='清空搜索 (Esc)'>
             <Path Data='M2,2 L12,12 M2,12 L12,2' Stroke='{StaticResource Muted}' StrokeThickness='1.4' Width='14' Height='14'/>
           </Button>
           <Grid>
-            <TextBlock Text='搜索问题、回答或模型' Margin='2,0' VerticalAlignment='Center' Foreground='#708177' IsHitTestVisible='False'>
+            <TextBlock Text='搜索问题、回答或模型' Margin='2,0' VerticalAlignment='Center' Foreground='{StaticResource Muted}' IsHitTestVisible='False'>
               <TextBlock.Style><Style TargetType='TextBlock'>
                 <Setter Property='Visibility' Value='Collapsed'/>
                 <Style.Triggers><DataTrigger Binding='{Binding Text, ElementName=Search}' Value=''><Setter Property='Visibility' Value='Visible'/></DataTrigger></Style.Triggers>
               </Style></TextBlock.Style>
             </TextBlock>
             <TextBox x:Name='Search' Background='Transparent' Foreground='{StaticResource Ink}' BorderThickness='0' Padding='0'
-                     VerticalContentAlignment='Center' MaxLength='256' CaretBrush='{StaticResource Accent}' SelectionBrush='#9DB7A0'
+                     VerticalContentAlignment='Center' MaxLength='256' CaretBrush='{StaticResource Accent}' SelectionBrush='#8397E0'
                      ToolTip='搜索问题、回答或模型 (Ctrl+F)' AutomationProperties.Name='搜索问题、回答或模型'/>
           </Grid>
         </DockPanel>
       </Border>
-      <Border Grid.Row='1' Background='White' CornerRadius='11' BorderThickness='1' BorderBrush='#DEE6DE' Padding='1,4'>
+      <Border Grid.Row='1' Background='White' CornerRadius='14' BorderThickness='1' BorderBrush='{StaticResource Edge}' Padding='2,6'>
         <ScrollViewer x:Name='ListScroll' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' Focusable='False'>
           <StackPanel x:Name='Entries'/>
         </ScrollViewer>
       </Border>
       <StackPanel Grid.Row='1' x:Name='EmptyState' Visibility='Collapsed' VerticalAlignment='Center' IsHitTestVisible='False'>
-        <Path Width='30' Height='30' HorizontalAlignment='Center' Stroke='#8BA798' StrokeThickness='1.8' StrokeLineJoin='Round'
+        <Path Width='30' Height='30' HorizontalAlignment='Center' Stroke='#97A3B8' StrokeThickness='1.8' StrokeLineJoin='Round'
               StrokeStartLineCap='Round' StrokeEndLineCap='Round' Data='M2,12 A13,13 0 1 1 4,22 M2,4 V12 H10 M15,7 V15 L21,18'/>
         <TextBlock Text='{Binding Text, ElementName=Notice}' FontSize='14' Foreground='{StaticResource Muted}'
                    TextWrapping='Wrap' TextAlignment='Center' Margin='10,9,10,0'/>
