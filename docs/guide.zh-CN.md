@@ -4,7 +4,13 @@
 
 [下载安装版](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/Knoki-Setup-1.0.0.exe)　·　[免安装版](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/Knoki-1.0.0.exe)　·　[版本说明](https://github.com/Alvvvvays/knoki/releases/tag/v1.0.0)
 
-Knoki 是个能随手叫出来的 Windows 问答窗口。比如你在读一封英文邮件，想确认 `by Friday` 包不包括周五当天。复制原句，点悬浮球打开 Knoki，把原文贴进去，接着写「结合这句话，最晚哪天交？」。看完按 `Esc` 收起。
+Knoki 是一个随时能在 Windows 桌面上唤出的 AI 问答窗口。你可以直接打字，粘贴一张图表问数据怎么变，也可以贴一段原文让它翻译、提炼要点。
+
+点悬浮球打开窗口，按 `Enter` 发送。想知道更多，就在同一个窗口里接着问。看完按 `Esc` 收起，回到刚才的工作。
+
+<p align="center">
+  <img src="demo.gif" width="536" alt="粘贴温度图并问哪个小时升温最快，演示使用模拟回答">
+</p>
 
 ## 安装或升级
 
@@ -50,7 +56,7 @@ Windows 10 和 11 都可以用，程序需要 .NET Framework 4.8。两个 EXE �
 
 ## 粘贴截图
 
-按 `Win + Shift + S` 截取要问的区域，在 Knoki 里按 `Ctrl + V`，再输入问题。点缩略图可放大检查。点右边的叉号能单独移除图片。
+按 `Win + Shift + S` 截取要问的区域，在 Knoki 里按 `Ctrl + V`，再输入问题。比如看一张温度曲线图，记得截全两边的刻度和单位，再问「哪个小时升温最快？大约升了几度？」点缩略图可放大检查，点右边的叉号能单独移除图片。
 
 <img src="screenshot.png" width="520" alt="发送前预览合成的温度趋势图">
 

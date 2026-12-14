@@ -4,9 +4,14 @@
 
 [Download installer](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/Knoki-Setup-1.0.0.exe)　·　[Run without installing](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/Knoki-1.0.0.exe)　·　[Release notes](https://github.com/Alvvvvays/knoki/releases/tag/v1.0.0)
 
+Knoki is a small AI chat window you can bring up over whatever you're working on in Windows. Type a question or paste a screenshot, then ask follow-up questions in the same window. You can also paste text to translate between Chinese and English or get a quick summary.
+
 You'll need Windows 10 or 11 and your own API key. Your provider bills you for usage. The app and installer use Simplified Chinese.
 
-![Demo with a sample reply](demo.gif)
+<p align="center">
+  <img src="demo.gif" width="536" alt="Knoki identifies the largest temperature increase in a screenshot of a chart">
+  <br><em>The chart and reply are examples.</em>
+</p>
 
 ## Install or try Knoki
 
@@ -35,11 +40,13 @@ Knoki saves one custom profile. Use a base URL like `https://example.com/v1` or 
 
 Click the floating icon or the tray icon to open Knoki. Type a question and press `Enter`. The window expands as the answer arrives. Scroll up to read, then click the down arrow to catch up.
 
-Paste a paragraph and click 中英互译 (Chinese-English translation) or 提炼要点 (Summarize) at the bottom left. Edit the instruction before sending, or click the same icon again to remove an unchanged instruction while keeping your text.
+For a translation or summary, paste a paragraph and click 中英互译 (Chinese-English translation) or 提炼要点 (Summarize) at the bottom left. You can edit the instruction before sending. Click the same icon again to remove an unchanged instruction and keep your text.
 
-Capture a screenshot with `Win+Shift+S`, check it for private information, paste it with `Ctrl+V` and ask "Which setting controls line spacing?" You can also drag in a PNG or JPEG. Each question takes one image. Crop small text closely because Knoki limits the longer side to 1,600 pixels before upload.
+To try the example above, capture a temperature chart with `Win+Shift+S`. Check the screenshot for private information, paste it with `Ctrl+V` and ask "When did the temperature rise the most?" Then try "How much did it rise during that interval?"
 
-Follow-ups include text from completed exchanges. Reattach any image the model needs. The square button stops the answer and keeps the text received so far. 重新回答 (Retry) resends the question and any attached image and may cost extra.
+You can also drag in a PNG or JPEG. Each question takes one image. Crop closely around small text because Knoki limits the longer side to 1,600 pixels before upload. Follow-ups include the text of completed exchanges. Reattach the screenshot if the model needs to see it again.
+
+Click the square button to stop generation and keep the text you've received. 重新回答 (Retry) resends the question and any attached image and may cost extra.
 
 ## Keyboard shortcuts
 
