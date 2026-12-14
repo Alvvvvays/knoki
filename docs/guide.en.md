@@ -4,57 +4,63 @@
 
 [Download installer](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/Knoki-Setup-1.0.0.exe)　·　[Run without installing](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/Knoki-1.0.0.exe)　·　[Release notes](https://github.com/Alvvvvays/knoki/releases/tag/v1.0.0)
 
-Knoki is a small AI chat window you can bring up over whatever you're working on in Windows. Type a question or paste a screenshot, then ask follow-up questions in the same window. You can also paste text to translate between Chinese and English or get a quick summary.
+Knoki is a Windows desktop AI assistant. Its compact window opens over the current application. It supports questions and follow-ups about text or screenshots, Chinese–English translation and text summarization.
 
-You'll need Windows 10 or 11 and your own API key. Your provider bills you for usage. The app and installer use Simplified Chinese.
+Knoki requires Windows 10 or 11, .NET Framework 4.8 and an API key from a supported provider. The provider bills API usage to your account. The application and installer use Simplified Chinese.
 
 <p align="center">
   <img src="demo.gif" width="536" alt="Knoki identifies the largest temperature increase in a screenshot of a chart">
   <br><em>The chart and reply are examples.</em>
 </p>
 
-## Install or try Knoki
+## Installation and updates
 
-If Knoki or Quick AI is running, right-click its tray icon and choose 退出 (Exit) first.
+Before updating, copy any unsent drafts to another application. Right-click the Knoki or Quick AI icon in the system tray and select 退出 (Exit). The update preserves settings, history and favorites.
 
-- Run `Knoki-Setup-1.0.0.exe` and click 安装 (Install) or 更新 (Update). Clear the checkbox on first install to skip automatic startup at sign-in. Click 打开 Knoki (Open Knoki).
-- To skip installation, run `Knoki-1.0.0.exe` directly.
+- To install or update Knoki, run `Knoki-Setup-1.0.0.exe` and select 安装 (Install) or 更新 (Update). On first installation, clear the startup checkbox to disable automatic startup at sign-in. Select 打开 Knoki (Open Knoki).
+- To run Knoki without installation, open `Knoki-1.0.0.exe` directly.
 
-Both files are unsigned and share the same settings and history under your Windows account.
+The executables are unsigned. Both versions use the same settings and history for the current Windows account.
 
-## Connect a model
+## Model configuration
 
-Click 连接模型 (Connect a model) at the top. Choose a provider, paste your API key, check 模型 ID (Model ID), then click 保存 (Save). Click the model name to reopen settings.
+Select 连接模型 (Connect a model) at the top of the window. Choose a provider, enter your API key, verify 模型 ID (Model ID) and select 保存 (Save). To reopen settings, select the model name.
 
-| Provider | What to enter |
+| Provider | Configuration |
 | --- | --- |
-| OpenAI | Keep `gpt-5.4-mini` or enter another model ID available to your project through the Responses API. |
+| OpenAI | Use the default model, `gpt-5.4-mini`, or enter another model ID available to your project through the Responses API. |
 | DeepSeek | Use `deepseek-flash` for text and images or V4 Pro · 文字 (text only) for `deepseek-v4-pro`. Knoki requests non-thinking mode. |
 | 自定义兼容 (Custom) | Enter a trusted HTTPS base URL and the full model ID, including any prefix. The service must support Bearer authentication and streaming Chat Completions. |
 
-Knoki saves one custom profile. Use a base URL like `https://example.com/v1` or a full URL ending in `/chat/completions`. Omit credentials, query parameters and fragments. Reenter your key if you change the host or path. Knoki sends the full model ID even when the display name is shorter.
+Knoki stores one custom profile. Enter a base URL such as `https://example.com/v1` or a full URL ending in `/chat/completions`. Omit credentials, query parameters and fragments. Changing the host or path requires reentering the API key. Knoki sends the full model ID even when the display name is shorter.
 
 [View the settings window](quickstart.png)
 
-## Ask a question
+## Questions and follow-ups
 
-Click the floating icon or the tray icon to open Knoki. Type a question and press `Enter`. The window expands as the answer arrives. Scroll up to read, then click the down arrow to catch up.
+Click the floating icon or the system tray icon to open Knoki. Type a question and press `Enter`. The window expands as the response streams in. Scroll up to review earlier text or click the down arrow to return to the latest response.
 
-For a translation or summary, paste a paragraph and click 中英互译 (Chinese-English translation) or 提炼要点 (Summarize) at the bottom left. You can edit the instruction before sending. Click the same icon again to remove an unchanged instruction and keep your text.
+For translation or summarization, paste the source text and select 中英互译 (Chinese–English translation) or 提炼要点 (Summarize) at the lower left. Edit the instruction before sending if needed. Selecting the same icon again removes the unedited instruction and preserves the source text.
 
-To try the example above, capture a temperature chart with `Win+Shift+S`. Check the screenshot for private information, paste it with `Ctrl+V` and ask "When did the temperature rise the most?" Then try "How much did it rise during that interval?"
+### Screenshot example
 
-You can also drag in a PNG or JPEG. Each question takes one image. Crop closely around small text because Knoki limits the longer side to 1,600 pixels before upload. Follow-ups include the text of completed exchanges. Reattach the screenshot if the model needs to see it again.
+1. Select a model that supports image input. Capture a temperature chart with `Win+Shift+S`. Include the axes and units, and check the screenshot for private information.
+2. Paste the screenshot with `Ctrl+V` and ask “During which hour did the temperature rise the most, and by how much?”
+3. To convert the result, ask “What was that temperature increase in degrees Fahrenheit?”
 
-Click the square button to stop generation and keep the text you've received. 重新回答 (Retry) resends the question and any attached image and may cost extra.
+Knoki accepts one image per question, either a pasted screenshot or a PNG or JPEG file dropped into the window. Knoki resizes images locally to a maximum of 1,600 pixels on the longer side. Crop the image before attaching it to keep small text legible.
+
+Follow-up requests include text from completed exchanges. Reattach the image if the model needs to examine it again.
+
+Click the square button to stop generation. The partial response remains visible. 重新回答 (Retry) resends the question and any attached image. Additional API charges may apply.
 
 ## Keyboard shortcuts
 
-Click the model name, then choose 录制 (Record) under 快捷键与启动 (Shortcuts and startup). Press a combination that includes `Ctrl` or `Alt` and click 保存 (Save).
+To change the global shortcut, select the model name, then 录制 (Record) under 快捷键与启动 (Shortcuts and startup). Press a combination that includes `Ctrl` or `Alt` and select 保存 (Save).
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+Alt+Space` | Default shortcut to show or hide Knoki. You can change it. |
+| `Ctrl+Alt+Space` | Show or hide Knoki (default global shortcut) |
 | `Enter` / `Shift+Enter` | Send / insert a line break |
 | `Ctrl+C` | Copy the latest completed answer when the cursor is in the empty input box and no image is attached |
 | `Esc` | Hide the main window |
@@ -63,18 +69,18 @@ Click the model name, then choose 录制 (Record) under 快捷键与启动 (Shor
 | `Ctrl+F` | Focus the search box in History |
 | `Ctrl+,` | Open settings |
 
-## Pick up where you left off
+## Window behavior and history
 
-Press `Esc` while Knoki is answering and it continues in the background. Click the floating icon to return. Its clock changes to a check mark when the answer is ready or an exclamation mark if interrupted. If you turn off 显示悬浮球 (Show floating icon), the shortcut and tray icon still work.
+Press `Esc` to hide the window. An active request continues in the background. The floating icon displays a clock while the request is in progress, a check mark on completion or an exclamation mark on interruption. Click the icon to reopen Knoki. The global shortcut and tray icon remain available when 显示悬浮球 (Show floating icon) is disabled.
 
-Hiding a completed chat with no draft starts a fresh chat next time. Unsent drafts, attachments and interrupted replies stay available while Knoki runs.
+If the response is complete and the input box has no draft or attachment, hiding the window starts a new chat the next time it opens. Knoki retains drafts, pending attachments and interrupted responses while running.
 
-复制回答 (Copy answer) preserves Markdown and formula source. Click the star to save a favorite. Search History by question, answer or model, or choose 只看收藏 (Favorites only). Deleting an entry removes the local record and image. The exchange remains in any open chat.
+复制回答 (Copy answer) preserves Markdown and formula source. Select the star to mark an answer as a favorite. In History, search by question, answer or model, or select 只看收藏 (Favorites only). Deleting an entry removes the local record and attached image. The exchange remains in the open chat.
 
 ## Privacy and upgrades
 
-Knoki sends your API key, question, conversation context and current attachment directly to the selected provider over HTTPS. The OpenAI preset sends `store: false`. Your provider's data policies apply. Switching endpoints keeps your draft but clears the previous exchanges from future requests. Check the destination before sending.
+Knoki sends the API key, question, conversation context and current attachment directly to the selected provider over HTTPS. The OpenAI preset sends `store: false`. The provider's data policies apply. Switching endpoints preserves the draft and excludes previous exchanges from subsequent requests. Verify the destination before sending.
 
-Knoki uses Windows DPAPI to encrypt settings and history for your Windows account. Other programs running under the same account may still be able to read them. Drafts stay in memory.
+Knoki uses Windows DPAPI to encrypt settings and history for the current Windows account. Other programs running under the same account may still be able to read them. Knoki stores drafts only in memory.
 
 Upgrading from Quick AI preserves settings, history and favorites. The installed app keeps the path `%LOCALAPPDATA%\Programs\QuickAI\QuickAI.exe` for compatibility. Uninstalling leaves `%LOCALAPPDATA%\QuickAI\settings.dat` and `%LOCALAPPDATA%\QuickAI\history` on your computer.

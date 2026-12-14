@@ -1,8 +1,8 @@
 <h1 align="center">Knoki</h1>
 
 <p align="center">
-  <strong>随时唤出的 Windows AI 助手</strong><br>
-  打字或贴图提问，也能翻译和总结。
+  <strong>Windows 桌面 AI 助手</strong><br>
+  文本与截图问答 · 中英互译 · 要点提炼
 </p>
 
 <p align="center">
@@ -14,58 +14,51 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" width="536" alt="把温度曲线截图贴进 Knoki，问哪个小时升温最快，窗口展开显示回答">
-  <br><em>截图提问演示，图表和回答均为示例。</em>
+  <img src="docs/demo.gif" width="536" alt="粘贴温度曲线截图，查询升温最快的时段">
+  <br><em>截图问答演示（模拟数据与回答）</em>
 </p>
 
-读文档、查资料或看表格时，点一下悬浮球，输入框就会浮在当前窗口上方。看完按 `Esc` 收起。没空等回答？先收起窗口，等悬浮球上的小钟变成对勾，再点开看。
+Knoki 在当前应用上方打开独立的对话窗口，支持通过悬浮球、系统托盘或自定义快捷键调用。收起窗口后，模型继续生成回答，悬浮球显示处理状态。
 
-## 第一次使用
+## 主要功能
 
-1. **打开 Knoki**　Windows 10 和 11 都能用。想先试试，双击免安装版即可。两个版本均未签名。
-2. **连接模型**　点顶部「连接模型」，选 OpenAI、DeepSeek 或自定义兼容接口，填入自己的 API Key 和模型 ID。调用费用由服务商收取。
-3. **问一句**　输入问题，按 `Enter` 发送。也可以先贴一段文字或一张截图，再说你想知道什么。看图需要支持图片的模型。
-
-点窗口顶部的模型名就能换模型、修改 API 设置，或在「快捷键与启动」里录制自己的唤出键。桌面界面为简体中文。
-
-[连接模型图解](docs/guide.zh-CN.md#连接自己的模型) · [快捷键](docs/guide.zh-CN.md#快捷键) · [升级说明](docs/guide.zh-CN.md#安装或升级) · [SHA-256](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/SHA256SUMS.txt)
-
-## 可以怎么问
-
-**看图表**　截下曲线和坐标轴，粘贴后问「哪一小时升温最快？大约升了几度？」点缩略图可以在发送前放大检查。每次能附一张图，追问时要再看原图，请重新附上。
-
-**读外文**　贴一段原文，点左下角第一个图标做中英互译。可以在发送前补一句「保留术语和单位」，也可以接着问某个词在这段话里是什么意思。
-
-**整理记录**　贴入会议记录，点第二个图标提炼要点。接着问「把时间、事项和负责人列成表，没写的留空」。
+- **多轮对话**　逐段显示模型回答。向上滚动时，窗口保留当前阅读位置。单击向下箭头可返回最新内容。
+- **截图问答**　粘贴截图或拖入 PNG、JPEG 文件，发送前可放大预览。每次提问可附一张图片，需使用支持图像输入的模型。
+- **翻译与摘要**　粘贴原文后，选择「中英互译」或「提炼要点」。发送前可编辑指令，指定术语、摘要长度或输出格式。
+- **历史与收藏**　按问题、回答或模型检索历史记录，支持星标收藏。复制回答时保留 Markdown 表格和公式源码。
 
 <details>
-<summary>看整理成表格的效果</summary>
+<summary>示例 · 将会议记录整理为任务表</summary>
 
-<img src="docs/answer.png" width="510" alt="模拟回答将会议安排整理成时间、事项和负责人三列">
+<img src="docs/answer.png" width="510" alt="按时间、事项和负责人三列整理会议安排的示例">
 
 </details>
 
-## 阅读、复制和收藏
+## 安装与配置
 
-- 回答较长时，往上翻就能停在想读的地方。点向下箭头回到最新内容。
-- 回答完成后，在空输入框里按 `Ctrl + C` 复制最新回答，保留 Markdown 表格和公式源码。
-- 点星标收藏有用的回答。按 `Ctrl + H` 打开历史，按问题、回答或模型搜索。
+适用于 Windows 10 和 11，需安装 .NET Framework 4.8。应用界面为简体中文。模型调用需使用个人或组织提供的 API 密钥，费用由所选服务商收取。
+
+1. 运行安装程序，或直接启动免安装版。两个版本均未签名。
+2. 单击窗口顶部的「连接模型」，选择 OpenAI、DeepSeek 或自定义兼容接口。填写 API 密钥和模型 ID，单击「保存」。
+3. 输入问题，按 `Enter` 发送。按 `Esc` 收起窗口。单击顶部模型名称可切换模型或修改全局快捷键。
+
+[模型配置](docs/guide.zh-CN.md#模型配置) · [快捷键](docs/guide.zh-CN.md#快捷键) · [升级说明](docs/guide.zh-CN.md#安装或升级) · [SHA-256 校验值](https://github.com/Alvvvvays/knoki/releases/download/v1.0.0/SHA256SUMS.txt)
 
 <details>
-<summary>数据存在哪里？从 Quick AI 升级会保留什么？</summary>
+<summary>数据存储与旧版升级</summary>
 
-Knoki 通过 HTTPS 把密钥、问题、当前对话的前文和本次附图直接发给所选服务商。发截图前请裁掉无关信息。
+Knoki 通过 HTTPS 将 API 密钥、问题、当前对话的上下文及本次附图发送至所选服务商。设置和历史记录保存在 `%LOCALAPPDATA%\QuickAI`，使用当前 Windows 账户的 DPAPI 加密。卸载后仍保留本地数据。
 
-Knoki 原名 Quick AI。升级前先复制要保留的草稿，在托盘菜单里选「退出」，再运行安装版。原来的设置、历史和收藏都会保留。
+从 Quick AI 升级前，请将未发送的草稿另行保存，在系统托盘菜单中选择「退出」，再运行安装程序。升级保留原有设置、历史记录和收藏。
 
-设置和历史保存在 `%LOCALAPPDATA%\QuickAI`，用当前 Windows 账户的 DPAPI 加密。卸载后这些文件仍会保留。[查看数据与升级说明](docs/guide.zh-CN.md#数据与升级)
+[数据传输与存储说明](docs/guide.zh-CN.md#数据与升级)
 
 </details>
 
 <details>
-<summary>从源码构建和运行测试</summary>
+<summary>源码构建与测试</summary>
 
-使用 Windows PowerShell 和 .NET Framework 4.8，在仓库根目录运行。构建和测试不需要 API 密钥。
+在项目根目录下使用 Windows PowerShell 运行以下命令。构建环境需具备 .NET Framework 4.8，测试使用模拟请求，无需 API 密钥。
 
 ```powershell
 .\build.ps1
@@ -74,9 +67,9 @@ Knoki 原名 Quick AI。升级前先复制要保留的草稿，在托盘菜单�
 .\installer\BuildSetup.ps1
 ```
 
-`CheckWindow.ps1` 需要能创建独立桌面的本地 Windows 会话。它用临时历史和模拟请求检查窗口。加上 `-Film` 可将操作演示的连续画面导出到 `bin\WindowTests\frames`。
+`CheckWindow.ps1` 需要支持创建独立桌面的本地 Windows 会话。添加 `-Film` 参数可将演示帧导出至 `bin\WindowTests\frames`。
 
-为兼容旧版，构建产物仍叫 `bin\QuickAI.exe`、`bin\QuickAI.msi` 和 `bin\QuickAI-Setup.exe`。发布时两个 EXE 分别命名为 `Knoki-1.0.0.exe` 和 `Knoki-Setup-1.0.0.exe`。
+为兼容旧版，构建产物沿用 `bin\QuickAI.exe`、`bin\QuickAI.msi` 和 `bin\QuickAI-Setup.exe`。发布时，主程序和安装程序分别命名为 `Knoki-1.0.0.exe` 和 `Knoki-Setup-1.0.0.exe`。
 
 </details>
 
